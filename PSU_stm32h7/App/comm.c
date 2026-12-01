@@ -329,6 +329,7 @@ static void on_frame(uint8_t p, const uint8_t *f, uint16_t n)
 
     s_stats.rx_frames++;
     s_last_rx_ms = HAL_GetTick();
+    Led_RxActivity(s_last_rx_ms);       /* debug: chop den xanh duong khi co khung hop le (xem led.h) */
     rx_exec(p, f);
 }
 
@@ -399,7 +400,6 @@ void Comm_RxPoll(void)
         }
 
         s_rx_byte_ms[p] = now;
-        Led_RxActivity(now);               /* debug: chop den xanh la khi co byte (xem led.h) */
         while (tail != head) {
             const uint16_t n = Psu_RxFeed(&s_rx[p], s_rxbuf[p][tail]);
             tail = (uint16_t)((tail + 1u) & (COMM_RX_BUF_SZ - 1u));

@@ -35,13 +35,15 @@
 #define LED_ACTIVE_HIGH 0
 #endif
 
-/* DEBUG: den XANH LA chop sang LED_RX_PULSE_MS moi khi nhan duoc byte tren bat ky cong nao (RS422-1/2, FT232).
- * Chi de nhin duoc traffic luc debug: khi co lien lac deu, den xanh la nhap nhay nhanh va che mat nhip
- * heartbeat 1/2/3 nhay. DO va XANH DUONG (loi / co dien ngo ra) khong bi dung toi. Dat 0 cho ban van hanh. */
+/* DEBUG: den XANH DUONG chop LED_RX_PULSE_MS moi khi nhan duoc KHUNG HOP LE (dung header/tail/CRC va dia chi PSU)
+ * tren bat ky cong nao (RS422-1/2, FT232). Byte rac / sai CRC / sai dia chi khong lam den chop.
+ * Luu y: xanh duong binh thuong = "ngo ra CO DIEN" (sang LIEN TUC). Khi cum OFF, chop ngan 30 ms do la
+ * traffic chu khong phai co dien; khi SAFE_ON den sang lien tuc nen khong thay chop. DO khong bi dung toi
+ * (no ma hoa ma loi). Dat 0 cho ban van hanh. */
 #ifndef LED_RX_ACTIVITY
 #define LED_RX_ACTIVITY 1
 #endif
-#define LED_RX_PULSE_MS 30u     /* byte dai ~87 us, ngan hon nhieu so voi mat nhin -> keo dai xung */
+#define LED_RX_PULSE_MS 30u     /* khung ngan hon nhieu so voi mat nhin -> keo dai xung */
 
 /* ==========================================================================
  * CO TRANG THAI PHU (truyen tu Safety_Task)
@@ -65,7 +67,7 @@ void Led_SetStatus(safe_state_t st, fault_code_t code, uint8_t flags);
 /** @brief Goi moi vong main loop. Tu gian nhip theo LED_TICK_MS. */
 void Led_Task(uint32_t now_ms);
 
-/** @brief Bao co byte vua nhan (goi tu Comm_RxPoll). Khong blocking, khong ghi GPIO; Led_Task thuc hien. */
+/** @brief Bao vua nhan khung hop le (goi tu on_frame). Khong blocking, khong ghi GPIO; Led_Task thuc hien. */
 #if LED_RX_ACTIVITY
 void Led_RxActivity(uint32_t now_ms);
 #else

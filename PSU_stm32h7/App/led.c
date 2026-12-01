@@ -40,8 +40,8 @@ static uint32_t s_t_last;
 #if LED_RX_ACTIVITY
 static uint32_t s_rx_t;            /* thoi diem nhan byte gan nhat */
 static bool     s_rx_seen;         /* da co byte nao chua           */
-static bool     s_rx_shown;        /* den xanh la dang bi ep sang   */
-static bool     s_g_pat;           /* muc den xanh la theo pattern  */
+static bool     s_rx_shown;        /* den xanh duong dang bi ep sang */
+static bool     s_b_pat;           /* muc den xanh duong theo pattern */
 #endif
 
 /* ==========================================================================
@@ -155,11 +155,11 @@ void Led_RxActivity(uint32_t now_ms)
 void Led_Task(uint32_t now_ms)
 {
 #if LED_RX_ACTIVITY
-    /* Chay moi vong main loop (khong cho nhip 100 ms) de xung RX ngan van thay duoc. */
+    /* Chay moi vong main loop (khong cho nhip 100 ms) de xung ngan van thay duoc. */
     const bool act = s_rx_seen && ((uint32_t)(now_ms - s_rx_t) < LED_RX_PULSE_MS);
     if (act != s_rx_shown) {
         s_rx_shown = act;
-        led_write(GR_LED_GPIO_Port, GR_LED_Pin, act || s_g_pat);   /* het xung -> tra ve muc cua pattern */
+        led_write(BL_LED_GPIO_Port, BL_LED_Pin, act || s_b_pat);   /* het xung -> tra ve muc cua pattern */
     }
 #endif
 
@@ -174,12 +174,12 @@ void Led_Task(uint32_t now_ms)
     uint32_t bit = 1uL << s_slot;
 
 #if LED_RX_ACTIVITY
-    s_g_pat = (s_pat_g & bit) != 0uL;
-    led_write(GR_LED_GPIO_Port, GR_LED_Pin, s_g_pat || s_rx_shown);
+    s_b_pat = (s_pat_b & bit) != 0uL;
+    led_write(BL_LED_GPIO_Port, BL_LED_Pin, s_b_pat || s_rx_shown);
 #else
-    led_write(GR_LED_GPIO_Port, GR_LED_Pin, (s_pat_g & bit) != 0uL);
-#endif
     led_write(BL_LED_GPIO_Port, BL_LED_Pin, (s_pat_b & bit) != 0uL);
+#endif
+    led_write(GR_LED_GPIO_Port, GR_LED_Pin, (s_pat_g & bit) != 0uL);
     led_write(RD_LED_GPIO_Port, RD_LED_Pin, (s_pat_r & bit) != 0uL);
 
     s_slot = (uint8_t)((s_slot + 1u) & (LED_SLOTS - 1u));
