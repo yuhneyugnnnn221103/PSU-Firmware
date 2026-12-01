@@ -6,7 +6,7 @@ Khung mẫu có CRC: `docs/PSU_FRAME_EXAMPLES.md`. Đặc tả: `docs/PSU_PROTOC
 ## 0. Chuẩn bị
 1. Build 2 project trong CubeIDE: `stm32h725_ota` (bootloader) và `PSU_stm32h7` (app, cấu hình `Debug`, ra `app.bin`).
 2. Nạp bootloader vào `0x08000000` bằng ST-Link. Board mới → LED nhấp nhanh (recovery).
-3. PC: UART 115200 8N1, địa chỉ PSU = 1, CRC16 tính từ ADDR. Có thể dùng bất kỳ cổng nào trong 3 cổng.
+3. PC: UART 8N1: RS422 1000000 baud, FT232 115200, địa chỉ PSU = 1, CRC16 tính từ ADDR. Có thể dùng bất kỳ cổng nào trong 3 cổng.
 4. **Chưa gắn tải vào đầu ra** khi test điều khiển (mục 4).
 
 ## 1. Nạp code (recovery)

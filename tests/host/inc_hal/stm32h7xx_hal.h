@@ -27,7 +27,8 @@ typedef enum { GPIO_PIN_RESET = 0, GPIO_PIN_SET = 1 } GPIO_PinState;
 #define GPIOC ((GPIO_TypeDef *)0x58020800)
 #define GPIOD ((GPIO_TypeDef *)0x58020C00)
 #define GPIOE ((GPIO_TypeDef *)0x58021000)
-typedef struct { void *Instance; uint32_t ErrorCode; void *hdmarx; void *hdmatx; uint32_t RxState, gState; } UART_HandleTypeDef;
+typedef struct { uint32_t BaudRate; } UART_InitTypeDef;
+typedef struct { void *Instance; UART_InitTypeDef Init; uint32_t ErrorCode; void *hdmarx; void *hdmatx; uint32_t RxState, gState; } UART_HandleTypeDef;
 #define HAL_UART_STATE_READY 0x20u
 #define HAL_UART_STATE_BUSY_RX 0x22u
 typedef struct { void *Instance; } I2C_HandleTypeDef;

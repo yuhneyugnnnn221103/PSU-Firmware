@@ -11,19 +11,23 @@
  * Kernel clock mac dinh sau reset = PCLK (khong cau hinh RCC them).
  * ========================================================================== */
 
-#define REC_BAUD   115200u
+/* RS422 #1/#2 = 1 Mbaud, FT232 = 115200. Phai khop main.c cua app (MX_*_UART_Init). Kernel clock = PCLK
+ * (HSI 64 MHz, APB /2 = 32 MHz -> BRR = 32 / 1 Mbaud chinh xac). */
+#define REC_BAUD_RS422   1000000u
+#define REC_BAUD_FT232    115200u
 
 typedef struct {
     USART_TypeDef *u;
     GPIO_TypeDef  *de_port;
     uint16_t       de_pin;
     bool           apb2;     /* USART1 chay tu PCLK2 */
+    uint32_t       baud;
 } rec_port_t;
 
 static const rec_port_t s_ports[REC_PORTS] = {
-    { UART5,  GPIOB, GPIO_PIN_2, false },
-    { USART1, GPIOC, GPIO_PIN_6, true  },
-    { UART4,  NULL,  0u,         false },
+    { UART5,  GPIOB, GPIO_PIN_2, false, REC_BAUD_RS422 },
+    { USART1, GPIOC, GPIO_PIN_6, true,  REC_BAUD_RS422 },
+    { UART4,  NULL,  0u,         false, REC_BAUD_FT232 },
 };
 
 static void gpio_af(GPIO_TypeDef *port, uint32_t pins, uint32_t af)
@@ -73,13 +77,17 @@ void RecHw_Init(void)
         USART_TypeDef *u = s_ports[i].u;
         const uint32_t clk = s_ports[i].apb2 ? pclk2 : pclk1;
 
-        u->CR1 = 0u;                       /* 8N1, oversampling 16, FIFO tat */
+        const uint32_t baud = s_ports[i].baud;
+
+        u->CR1 = 0u;
         u->CR2 = 0u;
         u->CR3 = 0u;
         u->PRESC = 0u;
-        u->BRR = (clk + REC_BAUD / 2u) / REC_BAUD;
+        u->BRR = (clk + baud / 2u) / baud;
         u->ICR = 0xFFFFFFFFu;
-        u->CR1 = USART_CR1_UE | USART_CR1_RE | USART_CR1_TE;
+        /* 8N1, oversampling 16, FIFO BAT: o 1 Mbaud mot byte moi 10 us, FIFO 16 byte cho vong poll du dung de */
+        u->CR1 = USART_CR1_FIFOEN;
+        u->CR1 = USART_CR1_FIFOEN | USART_CR1_UE | USART_CR1_RE | USART_CR1_TE;
     }
 }
 

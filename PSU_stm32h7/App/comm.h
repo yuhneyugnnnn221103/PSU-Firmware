@@ -19,7 +19,8 @@
 #define COMM_PORT_FT232     2u      /* UART4,  CTS# = PA2, RTS# = PA3 */
 #define COMM_PORT_COUNT     3u
 
-#define COMM_BAUD           115200u /* phai khop MX_*_UART_Init */
+/* Baud: RS422 #1/#2 = 1 Mbaud, FT232 = 115200 (dat trong MX_*_UART_Init, main.c; tx_start doc lai tu huart->Init.BaudRate
+ * nen khong con hang so rieng de lech). Bootloader: REC_BAUD trong boot_recovery_hw.c phai cung gia tri. */
 
 /* 1 = chi tra loi qua FT232 khi chan RTS# (PA3) o muc thap (PC san sang). 0 (mac dinh) = luon tra loi.
  * Firmware chi tra loi khi duoc hoi (hoi -> doi), nen khong can dieu khien luong; de 1 thi PC khong bat RTS

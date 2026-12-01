@@ -28,8 +28,9 @@ extern UART_HandleTypeDef huart4;   /* FT232,  CTS# = PA2, RTS# = PA3  */
   #define COMM_DMA_ATTR
 #endif
 
-/* RX: DMA vong, luy thua cua 2, du chua > 2 khung lon nhat (915 B) */
-#define COMM_RX_BUF_SZ      2048u
+/* RX: DMA vong, luy thua cua 2, du chua > 2 khung lon nhat (915 B). 4096 B = ~41 ms o 1 Mbaud (~356 ms o 115200):
+ * vong lap chinh khong duoc chan Comm_RxPoll lau hon the, neu khong DMA ghi de byte chua xu ly. */
+#define COMM_RX_BUF_SZ      4096u
 #define COMM_RX_IDLE_MS     200u        /* im lang chung nay giua khung -> bo khung do */
 #define COMM_TX_BUF_SZ      ((PSU_LEN_MAX + 31u) & ~31u)
 
@@ -135,7 +136,7 @@ static bool tx_start(uint8_t port, uint16_t len)
     p->busy = true;
     p->tx_start_ms = HAL_GetTick();
     /* thoi gian truyen ly thuyet (10 bit/byte) + 30 ms du phong */
-    p->tx_timeout_ms = ((uint32_t)len * 10u * 1000u) / COMM_BAUD + 30u;
+    p->tx_timeout_ms = ((uint32_t)len * 10u * 1000u) / p->huart->Init.BaudRate + 30u;
 
     if (HAL_UART_Transmit_DMA(p->huart, s_txbuf[port], len) != HAL_OK) {
         port_release(p);

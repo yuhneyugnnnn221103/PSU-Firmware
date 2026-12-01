@@ -109,6 +109,7 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--port")
     ap.add_argument("--addr", type=int, default=1)
+    ap.add_argument("--baud", type=int, default=1000000, help="RS422: 1000000 (mac dinh); FT232: 115200")
     ap.add_argument("action", nargs="?", choices=["get", "info", "set"])
     ap.add_argument("file", nargs="?")
     a = ap.parse_args()
@@ -117,7 +118,7 @@ def main() -> int:
     if not a.port or not a.action:
         ap.error("can --port va lenh (get/info/set) hoac --selftest")
     import serial  # pip install pyserial
-    with serial.Serial(a.port, 115200, timeout=0.05) as ser:
+    with serial.Serial(a.port, a.baud, timeout=0.05) as ser:
         if a.action == "get":
             r = parse_version_reply(exchange(ser, get_version_frame(a.addr), 41))
             print("version:", repr(r[1]) if r else "khung sai")
