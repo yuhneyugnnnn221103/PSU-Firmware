@@ -78,6 +78,16 @@ int main(void)
       Psu_FrameBegin(f,sizeof f,PSU_CMD_FW_INFO); Psu_FrameSeal(f,sizeof f); f[sizeof f-3]^=1; feed_frame(f,sizeof f);
       CHECK(!Boot_RecoveryEngaged() && ntx==0, "khung sai CRC khong lam engaged"); }
 
+    /* 0b. Khung hop le cua APP (giam sat 02 02, dieu khien, cau hinh) khong lam engaged va khong tra loi:
+     *     ACTL dang hoi giam sat trong cua so 300 ms khong duoc giu bootloader lai recovery. */
+    { uint8_t f[PSU_LEN_CFG_WRITE]; const uint16_t cmds[4] = { PSU_CMD_MON_REQ, PSU_CMD_CFG_QUERY, PSU_CMD_CONTROL, PSU_CMD_CFG_WRITE };
+      const uint16_t lens[4] = { PSU_LEN_MON_REQ, PSU_LEN_CFG_QUERY, PSU_LEN_CONTROL, PSU_LEN_CFG_WRITE };
+      for (int i = 0; i < 4; i++) {
+          ntx = 0; memset(f, 0, sizeof f);
+          Psu_FrameBegin(f, lens[i], cmds[i]); Psu_FrameSeal(f, lens[i]); feed_frame(f, lens[i]);
+          CHECK(!Boot_RecoveryEngaged() && ntx == 0 && !reset_called, "lenh app 0x%04X khong duoc giu recovery", cmds[i]);
+      } }
+
     /* 1. INFO bao 'R'; ACK dung dinh dang (17 byte, AckCmd = 0x95, dia chi, CRC hop le) */
     send_ctrl(PSU_CMD_FW_INFO);
     CHECK(ntx==1 && tx[0][OTAP_ACK_OFF_SLOT]=='R' && ack_cmd()==0x95, "INFO phai tra 'R'");

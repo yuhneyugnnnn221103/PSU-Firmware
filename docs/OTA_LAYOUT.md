@@ -37,8 +37,8 @@ Kiểm thử: `make -C tests/host test` (flash giả, cắt điện tại từng
 2. `Ota_SelectSlot`: app khởi động được khi **đồng thời** ảnh hợp lệ (CRC32 + vector), chưa bị đánh dấu
    vào recovery (`boot_count != 0xFFFFFFFF`), và chưa hết lượt (đã confirm, hoặc `boot_count < 3`).
 3. Không khởi động được → **recovery vĩnh viễn** (không trở về).
-4. Khởi động được → vẫn **nghe UART 300 ms** (`BOOT_RECOVERY_WINDOW_MS`): nếu nhận được *một khung hợp lệ gửi
-   tới PSU này* (thường là `INFO`) thì ở lại recovery để PC nạp; hết giờ không có khung nào → tiếp tục.
+4. Khởi động được → vẫn **nghe UART 300 ms** (`BOOT_RECOVERY_WINDOW_MS`): nếu nhận được *một khung nạp hợp lệ gửi
+   tới PSU này* (`INFO`, `ENTER_REC`, `ERASE`, `BEGIN`, `DATA`, `END`, `COMMIT`, `SET/GET_VERSION`) thì ở lại recovery. Lệnh của app (giám sát `02 02`, điều khiển, cấu hình) không giữ bootloader lại và không được trả lời để PC nạp; hết giờ không có khung nào → tiếp tục.
    Cửa sổ này cứu được app "hợp lệ nhưng treo" (không thể nhận `ENTER_REC`).
 5. `Ota_CommitTrial`: tăng `boot_count` **trước** khi nhảy với ảnh chưa confirm → ảnh được thử đúng 3 lần;
    lần reboot thứ 4 ảnh bị loại **dù vẫn hợp lệ** (vào recovery). Không ghi được bộ đếm → vẫn khởi động (thiết bị không chết).

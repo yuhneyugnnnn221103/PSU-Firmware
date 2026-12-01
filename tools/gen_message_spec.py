@@ -140,7 +140,7 @@ def build():
                        "Phân biệt bằng byte slot trong ACK INFO: 'A' = app, 'R' = recovery."),
         ("Không ACK", "Điều khiển (01 01) và ghi cấu hình (04 04) không có ACK. PC kiểm tra bằng bản tin giám sát: byte 255..258 (lệnh gần nhất, kết quả, bộ đếm)."),
         ("Bộ tách khung", "Độ dài khung xác định theo CMD (xem sheet 'Danh sach ban tin'). CMD lạ hoặc khung dài quá bộ đệm: bỏ, tách lại tại AB CD kế tiếp. Im lặng > vài chục ms giữa khung: bỏ khung dở."),
-        ("Cửa sổ vào recovery", "Sau mỗi lần cấp nguồn, nếu app khởi động được, bootloader nghe UART khoảng 300 ms. Nhận được một khung hợp lệ gửi tới PSU này (thường INFO) thì ở lại recovery."),
+        ("Cửa sổ vào recovery", "Sau mỗi lần cấp nguồn, nếu app khởi động được, bootloader nghe UART khoảng 300 ms. Nhận được một khung nạp hợp lệ gửi tới PSU này (thường INFO; cũng ERASE/BEGIN/DATA/END/COMMIT/SET,GET_VERSION/ENTER_REC) thì ở lại recovery. Lệnh của app (giám sát, điều khiển, cấu hình) không giữ bootloader lại."),
         ("Trường chưa có dữ liệu", "Để 00 (cụm 2..4, cụm Supply, RTC, VBUS, các trường mở rộng chưa có phần cứng)."),
         ("Phiên bản giao thức", "1 (byte 281 của bản tin giám sát)."),
     ]

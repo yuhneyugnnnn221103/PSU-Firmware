@@ -287,7 +287,17 @@ static void exec(uint8_t p, const uint8_t *f, uint16_t n)
     if (!Psu_FrameValid(f, n))      return;
     if (Psu_Addr(f) != PSU_ADDR)    return;
 
-    s_engaged = true;
+    /* Chi lenh nap/INFO moi giu bootloader o lai recovery. Lenh cua app (giam sat 02 02, dieu khien,
+     * cau hinh) khong co o day: neu tinh la "engaged" thi ACTL dang hoi giam sat se chan app khoi dong. */
+    switch (Psu_Cmd(f)) {
+    case PSU_CMD_FW_ERASE: case PSU_CMD_FW_BEGIN: case PSU_CMD_FW_DATA: case PSU_CMD_FW_END:
+    case PSU_CMD_FW_COMMIT: case PSU_CMD_FW_SET_VERSION: case PSU_CMD_FW_GET_VERSION:
+    case PSU_CMD_FW_INFO: case PSU_CMD_FW_ENTER_REC:
+        s_engaged = true;
+        break;
+    default:
+        return;
+    }
 
     switch (Psu_Cmd(f)) {
     case PSU_CMD_FW_ERASE:   cmd_erase(p);     break;
