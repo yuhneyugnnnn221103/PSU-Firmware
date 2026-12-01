@@ -1,6 +1,7 @@
 #include <comm.h>
 #include <fw_update.h>
 #include <ina228_driver.h>
+#include <led.h>
 #include <safety.h>
 #include <string.h>
 #include "main.h"
@@ -398,6 +399,7 @@ void Comm_RxPoll(void)
         }
 
         s_rx_byte_ms[p] = now;
+        Led_RxActivity(now);               /* debug: chop den xanh la khi co byte (xem led.h) */
         while (tail != head) {
             const uint16_t n = Psu_RxFeed(&s_rx[p], s_rxbuf[p][tail]);
             tail = (uint16_t)((tail + 1u) & (COMM_RX_BUF_SZ - 1u));

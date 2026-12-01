@@ -38,7 +38,7 @@ test: cfg_store_test recovery_test select_test safety_test self_test_test psu_fr
 
 # Kiem tra cu phap cac file App voi HAL gia (inc_hal): khong thay cho build ARM that
 syntax:
-	for f in comm fw_update safety psu_monitor psu_cfg app_main; do \
+	for f in comm fw_update safety psu_monitor psu_cfg app_main led; do \
 	  $(CC) -std=gnu11 -fsyntax-only -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Iinc_hal \
 	    -I../../PSU_stm32h7/Core/Inc -I$(APPSRC) -I../../PSU_stm32h7/BSP -I$(SH) $(APPSRC)/$$f.c || exit 1; done
 	@echo "syntax ok"

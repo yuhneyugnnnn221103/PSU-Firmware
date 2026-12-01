@@ -50,3 +50,4 @@ Lỗi cố ý nên thử: `BEGIN` 21 byte kiểu cũ (không có ACK hợp lệ)
 ## 5. Truyền thông
 - Thử lần lượt cả 3 cổng; phản hồi đi ra đúng cổng nhận. Sai địa chỉ → không phản hồi, `rx_badaddr` tăng. Sai CRC → `rx_badcrc` tăng.
 - FT232: firmware mặc định không kiểm tra `RTS#` (`COMM_FT232_CHECK_RTS = 0`).
+- Debug traffic: `LED_RX_ACTIVITY = 1` (mặc định, `led.h`) → LED xanh lá chớp 30 ms mỗi khi nhận byte trên bất kỳ cổng nào (RS422-1/2, FT232). Có lưu lượng đều thì LED nháy nhanh và che nhịp heartbeat 1/2/3 nháy; LED đỏ và xanh dương không bị đụng tới. Đặt `0` cho bản vận hành.
