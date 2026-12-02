@@ -11,9 +11,9 @@
  * Kernel clock mac dinh sau reset = PCLK (khong cau hinh RCC them).
  * ========================================================================== */
 
-/* RS422 #1/#2 = 1 Mbaud, FT232 = 115200. Phai khop main.c cua app (MX_*_UART_Init). Kernel clock = PCLK
- * (HSI 64 MHz, APB /2 = 32 MHz -> BRR = 32 / 1 Mbaud chinh xac). */
-#define REC_BAUD_RS422   1000000u
+/* Ca 3 cong 115200. Phai khop main.c cua app (MX_*_UART_Init). Kernel clock = PCLK (HSI 64 MHz, APB /2 = 32 MHz).
+ * Tach hai hang so de sau nay doi rieng RS422 (da thu 1 Mbaud: chieu phat bi meo, chua xac dinh nguyen nhan). */
+#define REC_BAUD_RS422    115200u
 #define REC_BAUD_FT232    115200u
 
 typedef struct {
@@ -85,7 +85,7 @@ void RecHw_Init(void)
         u->PRESC = 0u;
         u->BRR = (clk + baud / 2u) / baud;
         u->ICR = 0xFFFFFFFFu;
-        /* 8N1, oversampling 16, FIFO BAT: o 1 Mbaud mot byte moi 10 us, FIFO 16 byte cho vong poll du dung de */
+        /* 8N1, oversampling 16, FIFO BAT: FIFO 16 byte cho vong poll du dung de (huu ich hon nua neu sau nay tang baud) */
         u->CR1 = USART_CR1_FIFOEN;
         u->CR1 = USART_CR1_FIFOEN | USART_CR1_UE | USART_CR1_RE | USART_CR1_TE;
     }

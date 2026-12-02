@@ -28,7 +28,7 @@ extern UART_HandleTypeDef huart4;   /* FT232,  CTS# = PA2, RTS# = PA3  */
   #define COMM_DMA_ATTR
 #endif
 
-/* RX: DMA vong, luy thua cua 2, du chua > 2 khung lon nhat (915 B). 4096 B = ~41 ms o 1 Mbaud (~356 ms o 115200):
+/* RX: DMA vong, luy thua cua 2, du chua > 2 khung lon nhat (915 B). 4096 B = ~356 ms o 115200 (~41 ms neu len 1 Mbaud):
  * vong lap chinh khong duoc chan Comm_RxPoll lau hon the, neu khong DMA ghi de byte chua xu ly. */
 #define COMM_RX_BUF_SZ      4096u
 #define COMM_RX_IDLE_MS     200u        /* im lang chung nay giua khung -> bo khung do */

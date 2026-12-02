@@ -109,7 +109,7 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--port")
     ap.add_argument("--addr", type=int, default=1)
-    ap.add_argument("--baud", type=int, default=1000000, help="RS422: 1000000 (mac dinh); FT232: 115200")
+    ap.add_argument("--baud", type=int, default=115200, help="mac dinh 115200 (ca RS422 va FT232)")
     ap.add_argument("action", nargs="?", choices=["get", "info", "set"])
     ap.add_argument("file", nargs="?")
     a = ap.parse_args()

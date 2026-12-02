@@ -52,7 +52,7 @@ Nạp lại slot (OTA/recovery) ghi `count=0, confirmed=0` → về TRIAL.
  R_VERIFIED ──COMMIT→ ACK → reset → bootloader chọn slot mới
  lỗi bất kỳ → R_IDLE (vẫn chưa có ảnh hợp lệ → lần reset sau lại vào recovery)
 ```
-UART mức thanh ghi, polling, 8N1 (RS422 1 Mbaud, FT232 115200, FIFO RX bật): UART5 (RS422 #1), USART1 (RS422 #2), UART4 (FT232).
+UART mức thanh ghi, polling, 8N1, 115200 (FIFO RX bật): UART5 (RS422 #1), USART1 (RS422 #2), UART4 (FT232).
 Mỗi byte vào `Boot_RecoveryFeed` (tách khung AB CD CMD … CRC16 E1 E2); ACK gửi blocking, có điều khiển DE.
 Giao thức stop-and-wait: host phải chờ ACK mới gửi khung kế (không có bộ đệm khi CPU bận ghi flash).
 
@@ -114,7 +114,7 @@ phân loại từ diag (cả ở TRIPPED lẫn LOCKOUT). Mất liên lạc I²C 
 Mọi fault không phục hồi (HardFault, MemManage, UsageFault, BusFault, NMI, `Error_Handler`, `Default_Handler`)
 gọi `Safety_ForceOff()` rồi chờ IWDG.
 
-**Comm (App/comm.c)** – 3 cổng 8N1: RS422 #1 (UART5) và RS422 #2 (USART1) 1 Mbaud, FT232 (UART4) 115200.
+**Comm (App/comm.c)** – 3 cổng 115200 8N1: RS422 #1 (UART5), RS422 #2 (USART1), FT232 (UART4).
 - TX telemetry 56 byte (`AB CD 01 | status | 4×12 byte kênh | CRC16 | E1 E2`) mỗi ~60 ms, ping-pong buffer, DMA TX.
 - Khung phụ 16 byte (STATUS 0x03, LIMIT_ACK 0x8A, FW_ACK 0x94) dùng chung `aux_acquire` (chỉ cấp khi không cổng nào đang bận).
 - RX: DMA vòng 512 byte/cổng; `rx_feed` tách khung theo độ dài cố định từng lệnh.

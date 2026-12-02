@@ -67,7 +67,7 @@ Mất điện ở bất kỳ bước nào: header chưa hợp lệ → không c�
 **Không còn rollback tự động trên thiết bị**: muốn về bản cũ thì PC nạp lại file `.bin` cũ.
 Khung `DATA` dài cố định 269 byte (chunk cuối phải được host đệm `FF`).
 Code: `boot_recovery.c` (giao thức, chạy được trên host) và `boot_recovery_hw.c` (UART mức thanh ghi, vòng chính).
-Cổng: RS422 #1 = UART5, RS422 #2 = USART1, FT232 = UART4; RS422 1000000 baud, FT232 115200, 8N1, LED nhấp nhanh 50 ms khi ở lại recovery.
+Cổng: RS422 #1 = UART5, RS422 #2 = USART1, FT232 = UART4, 115200 8N1, LED nhấp nhanh 50 ms khi ở lại recovery.
 
 App nhận `ERASE/BEGIN/DATA/END/COMMIT` thì trả ACK status `12 NOT_RECOVERY` (phải `ENTER_REC` trước).
 

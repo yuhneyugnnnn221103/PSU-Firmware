@@ -135,7 +135,7 @@ def build():
         ("CRC32 (nạp code)", "CRC32 chuẩn zlib/IEEE (poly 0xEDB88320 đảo bit, init 0xFFFFFFFF, XOR cuối 0xFFFFFFFF) trên toàn bộ nội dung file .bin. Vector: CRC32(\"123456789\") = 0xCBF43926."),
         ("Địa chỉ PSU", "Cố định trong code: PSU_ADDR = 1 (đặt khi build: -DPSU_ADDR=n, cho cả bootloader và app). Khung sai địa chỉ hoặc sai CRC bị bỏ, không phản hồi."),
         ("Chiều giao tiếp", "Firmware KHÔNG tự phát. Chỉ trả lời khi nhận khung hợp lệ, trả lời ra đúng cổng đã nhận."),
-        ("Cổng (board bring-up)", "3 cổng 8N1 (RS422 1 Mbaud, FT232 115200): RS422 #1 = UART5, RS422 #2 = USART1, FT232 = UART4. Dùng cổng nào cũng được. (Bản đầy đủ: 4 cổng RS422.)"),
+        ("Cổng (board bring-up)", "3 cổng, 115200 8N1: RS422 #1 = UART5, RS422 #2 = USART1, FT232 = UART4. Dùng cổng nào cũng được. (Bản đầy đủ: 4 cổng RS422.)"),
         ("Hai chế độ", "APP: giám sát, điều khiển, cấu hình, INFO, ENTER_REC, GET_VERSION. RECOVERY (bootloader): INFO, ERASE, BEGIN, DATA, END, COMMIT, SET_VERSION, GET_VERSION, ENTER_REC. "
                        "Phân biệt bằng byte slot trong ACK INFO: 'A' = app, 'R' = recovery."),
         ("Không ACK", "Điều khiển (01 01) và ghi cấu hình (04 04) không có ACK. PC kiểm tra bằng bản tin giám sát: byte 255..258 (lệnh gần nhất, kết quả, bộ đếm)."),
