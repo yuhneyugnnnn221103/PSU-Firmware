@@ -36,7 +36,7 @@ Lỗi cố ý nên thử: `BEGIN` 21 byte kiểu cũ (không có ACK hợp lệ)
 1. `02 02` → khung 310 byte, CRC đúng. Kiểm tra byte 259.. (xem mục 3 của PSU_PROTOCOL.md):
    `rx_frames` (+21) và `tx_sent` (+26) tăng theo từng lần hỏi; `rx_badcrc`, `rx_badaddr`, `tx_skipped`, `tx_error`, `tx_stuck` = 0; uptime (+39) tăng.
 2. Nhiệt độ/dòng của DCM1..3 đổi theo thực tế (INA nào chưa gắn → 00 và LED xanh 3 nháy).
-3. Ghi cấu hình `04 04` (915 byte) khi mọi cụm `OFF` rồi `03 03` đọc lại: khớp từng byte. Kiểm tra +17 = `04`, +18 = `0`, +19 tăng 1.
+3. Ghi cấu hình `04 04` (915 byte) khi mọi cụm `OFF` rồi `03 03` đọc lại: khớp từng byte. Kiểm tra byte 277 = `04`, 278 = `0`, 279..280 tăng 1.
 4. Ghi cấu hình khi cụm 1 đang `ON`: được nhận (byte 278 = `0`), `03 03` đọc lại khớp; ngưỡng phần mềm có hiệu lực ngay, thanh ghi INA của cụm 1 chưa đổi cho đến khi tắt cụm (về OFF thì INA nạp theo cấu hình mới). Cụm 1 không bị trip trong lúc ghi. Riêng khi bank đầy (khoảng mỗi 90 lần ghi) mà cụm đang bật: byte 278 = `4`, cấu hình cũ giữ nguyên; tắt cụm rồi ghi lại thì được.
 5. Reset PSU rồi `03 03`: cấu hình còn nguyên (lưu Flash).
 
