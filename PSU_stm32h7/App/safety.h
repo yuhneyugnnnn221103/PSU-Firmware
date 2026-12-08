@@ -61,9 +61,6 @@
 /* Cho INA228 hoan tat chu ky do dau tien truoc khi roi SAFE_BOOT. */
 #define SAFE_BOOT_MS           500u
 
-/* Chay on dinh du lau thi dem trip lien tiep ve 0 (chi de bao cao; khong con khoa). */
-#define SAFE_STABLE_MS         10000u
-
 /* Mat lien lac I2C voi INA228 co cat nguon khong?
  * 0 = chi canh bao (LED do nhay), khong cat. 1 = cat nguon.
  * De 0: mot glitch I2C khong nen lam sap tai. */
@@ -112,7 +109,7 @@ bool Safety_RequestPower(uint8_t c, bool on);
 
 /** @brief Clear trip (TOAN PSU, 1 byte ClearTrip cua khung 01 01): xoa trip code + co tich luy cua INA; cum nao
  *         dang TRIPPED thi ve SAFE_OFF va huy yeu cau bat (KHONG tu bat lai). Cum khac KHONG doi bat/tat.
- *         KHONG reset bo dem trip (chi reset sau SAFE_STABLE_MS o SAFE_ON). */
+ *         KHONG reset bo dem trip / ma nguyen nhan lan trip gan nhat. */
 void Safety_ClearFault(void);
 
 /** @brief Lenh dieu khien 01 01. Bit c cua mask = bat/tat cum c (cum chua co phan cung: bo qua). Moi lenh khong
@@ -141,6 +138,8 @@ bool Safety_AnyPowerOn(void);
 safe_state_t Safety_State(uint8_t c);
 fault_code_t Safety_Code(uint8_t c);
 bool         Safety_PowerIsOn(uint8_t c);  /* trang thai LOGIC cua chan EN cum c */
-uint8_t      Safety_TripCount(uint8_t c);  /* so lan trip lien tiep (chi bao cao) */
+uint16_t     Safety_TripCount(uint8_t c);  /* TONG so lan trip tu luc reset (u16, tran quay vong, khong bi xoa) */
+uint8_t      Safety_LastCause(uint8_t c);  /* ma nguyen nhan (byte-228)*8+bit cua lan trip gan nhat; 0xFF = chua co */
+bool         Safety_FtActive(uint8_t c);   /* tuc thoi: co chan FT nao cua cum c dang active (khong phu thuoc state) */
 
 #endif /* SAFETY_H_ */

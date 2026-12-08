@@ -46,18 +46,18 @@ static void test_trip(void)
     CHECK(!PsuTrip_Any(), "chuoi bi ngat thi dem lai");
     in = in_make(0x610000, 0);
     CHECK(PsuTrip_Evaluate(0,true,&in), "N mau lien tiep -> latch");
-    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==(1u<<1) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN]==0, "bit MAX cua I_OUT_ADC2 (bit 1)");
+    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==(1u<<1) && PsuTrip_Bytes()[PSU_TRIP_B_MIN(0)]==0, "bit MAX cua I_OUT_ADC2 (bit 1)");
 
     /* giu nguyen cho den Clear, ke ca khi gia tri ve binh thuong */
     in = in_make(0x500000, 0); PsuTrip_Evaluate(0,true,&in); PsuTrip_Evaluate(0,true,&in);
-    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==(1u<<1), "trip giu nguyen khi gia tri tro lai binh thuong");
+    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==(1u<<1), "trip giu nguyen khi gia tri tro lai binh thuong");
     PsuTrip_Clear();
     CHECK(!PsuTrip_Any(), "Clear xoa trip");
 
     /* MIN */
     in = in_make(0x300000, 0); PsuTrip_Evaluate(0,true,&in);
     in = in_make(0x300000, 0);
-    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN]==(1u<<1), "duoi MIN -> bit MIN");
+    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MIN(0)]==(1u<<1), "duoi MIN -> bit MIN");
     PsuTrip_Clear();
 
     /* khong armed: khong so sanh va reset chuoi (gia tri ~ 0 luc OFF/ARMING khong bi tinh la duoi MIN) */
@@ -82,36 +82,36 @@ static void test_trip(void)
     in = in_make(0x080000, 0); PsuTrip_Evaluate(0,true,&in); in = in_make(0x080000, 0);
     CHECK(!PsuTrip_Evaluate(0,true,&in), "dong trong [-,+] khong trip");
     in = in_make(-0x180000, 0); PsuTrip_Evaluate(0,true,&in); in = in_make(-0x180000, 0);
-    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN]==1u, "dong am duoi MIN co dau -> trip MIN");
+    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MIN(0)]==1u, "dong am duoi MIN co dau -> trip MIN");
     PsuTrip_Clear();
     in = in_make(0x180000, 0); PsuTrip_Evaluate(0,true,&in); in = in_make(0x180000, 0);
-    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==1u, "dong duong tren MAX -> trip MAX");
+    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==1u, "dong duong tren MAX -> trip MAX");
 
     /* nhiet do co dau 16 bit: TEMP_ADC3 (k=5): MAX 0x000C80 (100 C), MIN 0x00FF38 (-10 C) */
     PsuTrip_Init(); set_thr(5, 0x000C80, 0x00FF38);
     in = in_make(0, 0x0400); PsuTrip_Evaluate(0,true,&in); in = in_make(0, 0x0400);
     CHECK(!PsuTrip_Evaluate(0,true,&in), "nhiet do trong nguong");
     in = in_make(0, 0x0D00); PsuTrip_Evaluate(0,true,&in); in = in_make(0, 0x0D00);
-    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==(1u<<(3+2)), "TEMP_ADC3 vuot MAX -> bit 5");
+    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==(1u<<(3+2)), "TEMP_ADC3 vuot MAX -> bit 5");
     PsuTrip_Clear();
     in = in_make(0, (int16_t)0xFE00); PsuTrip_Evaluate(0,true,&in); in = in_make(0, (int16_t)0xFE00);
-    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN]==(1u<<(3+2)), "TEMP_ADC3 duoi MIN (am) -> bit 5");
+    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MIN(0)]==(1u<<(3+2)), "TEMP_ADC3 duoi MIN (am) -> bit 5");
 
     /* nguong 0 = tat */
     PsuTrip_Init(); set_thr(0, 0, 0);
     in = in_make(0x7FFFF0, 0x7FFF); PsuTrip_Evaluate(0,true,&in); in = in_make(0x7FFFF0, 0x7FFF);
     CHECK(!PsuTrip_Evaluate(0,true,&in) && !PsuTrip_Any(), "nguong 0 = tat");
 
-    /* cum 2..4: chua co bang bit -> khong trip */
+    /* cum 2: byte MAX = TRIP3 (idx 2), nguong I_OUT_ADC1 MAX = 1 -> bit 0 cua TRIP3 */
     PsuTrip_Init(); { uint8_t cfg[4*PSU_TRIP_CLUSTER_STRIDE]; memset(cfg,0,sizeof cfg); put24(&cfg[PSU_TRIP_CLUSTER_STRIDE],0x000001); PsuTrip_SetThresholds(cfg); }
     in = in_make(0x7FFFF0, 0); PsuTrip_Evaluate(1,true,&in); in = in_make(0x7FFFF0, 0);
-    CHECK(!PsuTrip_Evaluate(1,true,&in) && !PsuTrip_Any(), "cum 2 chua gan bit trip");
+    CHECK(PsuTrip_Evaluate(1,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MAX(1)]==0x01 && PSU_TRIP_B_MAX(1)==2 && PSU_TRIP_B_MIN(3)==15, "cum 2 -> TRIP3 bit 0; MIN cum 4 = TRIP16");
 
     /* nguon trip khac + giu nguyen */
     PsuTrip_Init();
-    CHECK(PsuTrip_Set(PSU_TRIP_B_INA_OC, 0x04), "bit moi");
-    CHECK(!PsuTrip_Set(PSU_TRIP_B_INA_OC, 0x04), "bit da co");
-    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_INA_OC]==0x04 && PsuTrip_Any(), "set bit");
+    CHECK(PsuTrip_Set(PSU_TRIP_B_INA(0), 0x04), "bit moi");
+    CHECK(!PsuTrip_Set(PSU_TRIP_B_INA(0), 0x04), "bit da co");
+    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_INA(0)]==0x04 && PsuTrip_Any(), "set bit");
     CHECK(!PsuTrip_Set(PSU_TRIP_BYTES, 1), "byte ngoai pham vi");
     PsuTrip_Clear(); CHECK(!PsuTrip_Any(), "clear");
 }
@@ -120,16 +120,17 @@ static void test_trip(void)
 static void test_monitor(void)
 {
     psu_mon_t m; memset(&m,0,sizeof m);
-    uint8_t trip[PSU_TRIP_BYTES]; for (int i=0;i<10;i++) trip[i]=(uint8_t)(0xA0+i);
+    uint8_t trip[PSU_TRIP_BYTES]; for (int i=0;i<(int)PSU_TRIP_BYTES;i++) trip[i]=(uint8_t)(0xA0+i);
     for (int n=0;n<3;n++){ m.cur24[n]=0x112233u+n; m.temp[n]=(int16_t)(0x0A00+n); }
     m.temp[2] = (int16_t)0xFF38;                       /* -200 (am) */
     m.fresh_mask=0x05;                                 /* DCM1 va DCM3 tuoi, DCM2 mat du lieu */
-    m.safe_state[0]=3; m.pwr_on[0]=true;  m.trip_count[0]=2;
-    m.safe_state[1]=1; m.pwr_on[1]=false; m.trip_count[1]=0;
-    m.safe_state[3]=4; m.pwr_on[3]=false; m.trip_count[3]=7;
+    m.pwr_bits=0x01; m.ft_bits=0x04;
+    m.safe_state[0]=3; m.trip_count[0]=2;   m.last_cause[0]=0xFF;
+    m.safe_state[1]=1; m.trip_count[1]=0;   m.last_cause[1]=0xFF;
+    m.safe_state[3]=4; m.trip_count[3]=0x0107; m.last_cause[3]=145;
     m.slot='B'; m.trip=trip;
     m.last_cmd=0x04; m.last_result=PSU_RES_NOT_OFF; m.last_count=0x0102;
-    for (int i=0;i<PSU_DIAG_COUNT;i++) m.diag[i]=(uint16_t)(0x1100+i);
+    m.rx_badcrc=0x1234; m.tx_skipped=0x5678;
     m.uptime_s=0x01020304u;
 
     uint8_t f[PSU_LEN_MONITOR]; PsuMon_Build(f,&m);
@@ -141,20 +142,20 @@ static void test_monitor(void)
     CHECK(f[17]==0x11 && f[18]==0x22 && f[19]==0x35 && f[20]==0x00 && f[21]==0xFF && f[22]==0x38, "DCM3: I_OUT_ADC3, TEMP_ADC3 am (byte 18..23)");
     int zero=1; for (int i=23;i<221;i++) if (f[i]) zero=0; CHECK(zero, "phan con lai cua cum 1, cum 2..4 va Supply = 0 (byte 24..221)");
     zero=1; for (int i=221;i<228;i++) if (f[i]) zero=0; CHECK(zero, "RTC = 0");
-    CHECK(memcmp(&f[228], trip, 10)==0, "10 trip byte o 229..238");
+    CHECK(memcmp(&f[228], trip, PSU_TRIP_BYTES)==0, "31 trip byte o 228..258");
     CHECK(PSU_LEN_MONITOR == 310u, "khung giam sat 310 byte");
-    /* vung du phong 68 byte (byte 239..306): 4 x {safe_state, PWR_EN, trip count}, slot, 4 byte dau = 0 (version u32 da bo), con lai = diag */
-    CHECK(f[238]==3 && f[239]==1 && f[240]==2, "cum 1: ON, PWR_EN, trip count 2");
-    CHECK(f[241]==1 && f[242]==0 && f[243]==0, "cum 2: OFF");
-    CHECK(f[244]==0 && f[245]==0 && f[246]==0, "cum 3: BOOT(0) mac dinh trong mau");
-    CHECK(f[247]==4 && f[248]==0 && f[249]==7, "cum 4: TRIPPED, trip count 7");
-    CHECK(f[250]=='B' && f[251]==0 && f[252]==0 && f[253]==0 && f[254]==0, "slot; +13..+16 (byte 251..254) = 0 (da bo version u32)");
-    /* +17 lenh cuoi, +18 ket qua, +19..20 bo dem, +21..38 diag, +39..42 uptime, +43 proto rev */
-    CHECK(f[255]==0x04 && f[256]==PSU_RES_NOT_OFF && f[257]==0x01 && f[258]==0x02, "lenh cuoi, ket qua, bo dem lenh");
-    { int ok=1; for (int i=0;i<PSU_DIAG_COUNT;i++) if (f[259+2*i]!=0x11 || f[260+2*i]!=(uint8_t)i) ok=0; CHECK(ok,"9 bo dem chan doan (byte 259..276)"); }
-    CHECK(f[277]==1 && f[278]==2 && f[279]==3 && f[280]==4, "uptime BE (byte 277..280)");
-    CHECK(f[281]==PSU_PROTO_REV, "phien ban giao thuc (byte 281)");
-    zero=1; for (int i=282;i<306;i++) if (f[i]) zero=0; CHECK(zero, "phan con lai cua vung du phong (byte 282..305) = 0");
+    /* vung mo rong byte 259..305 (Excel v4) */
+    CHECK(f[259]==0x41, "259: PWR_EN cum 1 (bit0) + FT cum 3 (bit 4+2)");
+    CHECK(f[260]==3 && f[261]==0 && f[262]==2 && f[263]==0xFF, "cum 1: ON, trip_count 2, chua co nguyen nhan");
+    CHECK(f[264]==1 && f[265]==0 && f[266]==0 && f[267]==0xFF, "cum 2: OFF");
+    CHECK(f[268]==0 && f[269]==0 && f[270]==0 && f[271]==0, "cum 3: mac dinh 0 trong mau");
+    CHECK(f[272]==4 && f[273]==0x01 && f[274]==0x07 && f[275]==145, "cum 4: TRIPPED, trip_count u16 BE 0x0107, nguyen nhan 145");
+    CHECK(f[276]=='B', "slot");
+    CHECK(f[277]==0x04 && f[278]==PSU_RES_NOT_OFF && f[279]==0x01 && f[280]==0x02, "lenh cuoi, ket qua, bo dem lenh");
+    CHECK(f[281]==0x12 && f[282]==0x34 && f[283]==0x56 && f[284]==0x78, "rx_badcrc, tx_skipped");
+    CHECK(f[285]==1 && f[286]==2 && f[287]==3 && f[288]==4, "uptime BE (byte 285..288)");
+    CHECK(f[289]==PSU_PROTO_REV && PSU_PROTO_REV==2u, "phien ban giao thuc (byte 289) = 2");
+    zero=1; for (int i=290;i<306;i++) if (f[i]) zero=0; CHECK(zero, "du phong (byte 290..305) = 0");
     CHECK(f[306]*256+f[307] == Psu_Crc16(f,PSU_LEN_MONITOR) && f[308]==0xE1 && f[309]==0xE2, "CRC + duoi o cuoi");
 #if !PSU_CRC_INCLUDE_CMD
     CHECK(f[306]*256+f[307] == Crc16_Compute(&f[4], 306-4), "CRC tinh tu ADDR (byte 4) den het payload");
@@ -230,7 +231,7 @@ static void test_cfg(void)
     put24(&w2[0], 0x000100);
     CHECK(PsuCfg_Store(w2), "luu cau hinh 2");
     psu_trip_in_t in = in_make(0x000200, 0); PsuTrip_Evaluate(0,true,&in); in = in_make(0x000200,0);
-    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==1, "nguong luu trong cau hinh duoc dung de so sanh");
+    CHECK(PsuTrip_Evaluate(0,true,&in) && PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==1, "nguong luu trong cau hinh duoc dung de so sanh");
 }
 
 int main(void)

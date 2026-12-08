@@ -42,7 +42,8 @@ typedef struct {
     volatile safe_state_t state;
     volatile bool         fast_trip;    /* set boi EXTI, xoa boi Task */
     fault_code_t          code;
-    uint8_t               trip_count;
+    uint16_t              trip_count;   /* tong so lan trip, khong bi reset */
+    uint8_t               last_cause;   /* ma nguyen nhan lan trip gan nhat, 0xFF = chua xac dinh */
     uint32_t              t_state;      /* thoi diem vao trang thai hien tai */
     uint32_t              t_trip;
     bool                  pc_wants_on;
@@ -145,23 +146,35 @@ static uint16_t active_mask(uint8_t c)
     return m;
 }
 
-/* Dua co tich luy cua INA thanh bit trip code (bang tam thoi - xem psu_trip.h; chi cum 1 duoc gan bit).
+/* Dua co tich luy cua INA thanh bit trip code (TRIP19..22 = INA1..4, khong con POL).
  * include_under: tinh ca co "duoi" (SHNTUL, BUSUL). Sau khi da cat nguon, dong/ap ve 0 co the tu
  * sinh co duoi -> khi TRIPPED chi tin co "qua" (khong phai he qua cua viec cat nguon). */
 static void latch_hw_bits(const uint16_t chf[INA228_CH_COUNT], bool include_under)
 {
     for (uint8_t i = 0; i < INA228_CH_COUNT; i++) {
         const uint16_t f = chf[i];
-        const uint8_t  b = (uint8_t)(1u << i);                       /* DCM thu i cua cum 1 */
-        const uint8_t  u = (uint8_t)(1u << (PSU_DCM_PER_CLUSTER + i));
-        if (f & (INA228_FLAG_SHNTOL | INA228_FLAG_POL)) (void)PsuTrip_Set(PSU_TRIP_B_INA_OC, b);
-        if (f & INA228_FLAG_BUSOL)                      (void)PsuTrip_Set(PSU_TRIP_B_INA_V,  b);
-        if (f & INA228_FLAG_TMPOL)                      (void)PsuTrip_Set(PSU_TRIP_B_TEMP_FT, b);
+        const uint8_t  b = PSU_TRIP_B_INA(i);
+        if (f & INA228_FLAG_TMPOL)  (void)PsuTrip_Set(b, PSU_TRIP_INA_TMPOL);
+        if (f & INA228_FLAG_SHNTOL) (void)PsuTrip_Set(b, PSU_TRIP_INA_SHNTOL);
+        if (f & INA228_FLAG_BUSOL)  (void)PsuTrip_Set(b, PSU_TRIP_INA_BUSOL);
         if (include_under) {
-            if (f & INA228_FLAG_SHNTUL) (void)PsuTrip_Set(PSU_TRIP_B_INA_OC, u);
-            if (f & INA228_FLAG_BUSUL)  (void)PsuTrip_Set(PSU_TRIP_B_INA_V,  u);
+            if (f & INA228_FLAG_SHNTUL) (void)PsuTrip_Set(b, PSU_TRIP_INA_SHNTUL);
+            if (f & INA228_FLAG_BUSUL)  (void)PsuTrip_Set(b, PSU_TRIP_INA_BUSUL);
         }
     }
+}
+
+/* Ma nguyen nhan dau tien (id nho nhat) trong cac byte lien quan toi cum c. */
+static uint8_t cluster_cause(uint8_t c)
+{
+    uint8_t idx[12], n = 0u;
+    idx[n++] = PSU_TRIP_B_MAX(c);
+    idx[n++] = PSU_TRIP_B_MIN(c);
+    for (uint8_t i = 0; i < INA228_CH_COUNT; i++) {
+        if (k_hw[c].ina_mask & (1u << i)) idx[n++] = PSU_TRIP_B_INA(i);
+    }
+    idx[n++] = PSU_TRIP_B_SYS;
+    return PsuTrip_FirstCause(idx, n);
 }
 
 /* Trip den tu duong nhanh (ISR) chua biet ma loi. Sau SAFE_SETTLE_MS thi vet
@@ -175,18 +188,20 @@ static void resolve_trip_code(uint8_t c, uint32_t now, uint16_t any_fault, bool 
         cl[c].code = classify(any_fault);
     } else if (dcm_fault) {
         cl[c].code = FCODE_DCM;
-    } else if ((PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX] | PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN]) != 0u) {
+    } else if ((PsuTrip_Bytes()[PSU_TRIP_B_MAX(c)] & ~PSU_TRIP_BIT_FT & 0xFFu) != 0u ||
+               PsuTrip_Bytes()[PSU_TRIP_B_MIN(c)] != 0u) {
         cl[c].code = FCODE_THRESHOLD;
     } else {
         /* Chan ALERT da kich nhung I2C khong xac nhan duoc bit nao */
         cl[c].code = FCODE_BUS;
-        (void)PsuTrip_Set(PSU_TRIP_B_MISC, PSU_TRIP_MISC_UNKNOWN);
+        (void)PsuTrip_Set(PSU_TRIP_B_SYS, PSU_TRIP_SYS_UNKNOWN);
     }
 }
 
 static void count_trip(uint8_t c)
 {
-    if (cl[c].trip_count < 255u) cl[c].trip_count++;
+    cl[c].trip_count++;                 /* u16, tran quay vong */
+    cl[c].last_cause = PSU_TRIP_CAUSE_NONE;   /* xac dinh sau SAFE_SETTLE_MS (hoac luc ClearTrip) */
 }
 
 /* ==========================================================================
@@ -202,6 +217,7 @@ void Safety_Init(void)
     for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
         cl[c].state   = SAFE_BOOT;
         cl[c].code    = FCODE_NONE;
+        cl[c].last_cause = PSU_TRIP_CAUSE_NONE;
         cl[c].t_state = t0;
         cl[c].t_trip  = t0;
         pwr_write(c, false);
@@ -301,11 +317,11 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
 
     /* --- Trip code: so sanh nguong (chi khi SAFE_ON) + co phan cung. Bang bit hien chi gan cho cum 1. --- */
     const bool sw_trip = PsuTrip_Evaluate(c, k->state == SAFE_ON, &ti);
-    if (c == 0u) {
+    if (c == 0u) {        /* INA1..4 chi thuoc cum 1 tren mach bring-up (chf = 0 voi cum khac) */
         if (k->state == SAFE_ON)           latch_hw_bits(chf, true);
         else if (k->state == SAFE_TRIPPED) latch_hw_bits(chf, false);
-        if (dcm_fault) (void)PsuTrip_Set(PSU_TRIP_B_TEMP_FT, (uint8_t)((dcm_raw & 0x0Fu) << PSU_DCM_PER_CLUSTER));
     }
+    if (dcm_fault) (void)PsuTrip_Set(PSU_TRIP_B_MAX(c), PSU_TRIP_BIT_FT);
 
     /* --- Duong nhanh tu ISR: chuyen trang thai o day, khong o ISR --- */
     if (k->fast_trip) {
@@ -380,11 +396,6 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
             break;
         }
 
-        /* Chay on dinh du lau -> dem trip lien tiep ve 0 */
-        if ((uint32_t)(now - k->t_state) >= SAFE_STABLE_MS) {
-            k->trip_count = 0u;
-        }
-
         if (any_fault != 0u || dcm_fault || sw_trip
 #if SAFE_TRIP_ON_BUS_LOSS
             || bus_lost
@@ -396,7 +407,7 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
             else if (sw_trip)   k->code = FCODE_THRESHOLD;
             else {
                 k->code = FCODE_BUS;
-                (void)PsuTrip_Set(PSU_TRIP_B_MISC, PSU_TRIP_MISC_BUS);
+                (void)PsuTrip_Set(PSU_TRIP_B_SYS, PSU_TRIP_SYS_BUS);
             }
             k->t_trip = now;
             count_trip(c);
@@ -409,6 +420,7 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
 
         /* Giu TRIPPED cho den khi PC gui ClearTrip. Khong co trang thai khoa. */
         resolve_trip_code(c, now, any_fault, dcm_fault);
+        if (k->code != FCODE_NONE && k->last_cause == PSU_TRIP_CAUSE_NONE) k->last_cause = cluster_cause(c);
         break;
 
     default:
@@ -477,6 +489,9 @@ bool Safety_RequestPower(uint8_t c, bool on)
 
 void Safety_ClearFault(void)
 {
+    for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {          /* chot ma nguyen nhan truoc khi xoa bit */
+        if (cl[c].state == SAFE_TRIPPED && cl[c].last_cause == PSU_TRIP_CAUSE_NONE) cl[c].last_cause = cluster_cause(c);
+    }
     PsuTrip_Clear();
 
     for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
@@ -484,8 +499,7 @@ void Safety_ClearFault(void)
         cl[c].code = FCODE_NONE;
 
         if (cl[c].state == SAFE_TRIPPED) {
-            /* Huy yeu cau bat (KHONG tu bat lai) va ve OFF. KHONG xoa trip_count: chi reset sau
-             * SAFE_STABLE_MS chay on dinh o SAFE_ON. */
+            /* Huy yeu cau bat (KHONG tu bat lai) va ve OFF. KHONG xoa trip_count / last_cause. */
             cl[c].pc_wants_on = false;
             goto_state(c, SAFE_OFF, HAL_GetTick());
         }
@@ -544,4 +558,6 @@ bool Safety_AnyPowerOn(void)
 safe_state_t Safety_State(uint8_t c)    { return (c < PSU_CLUSTERS) ? cl[c].state : SAFE_BOOT; }
 fault_code_t Safety_Code(uint8_t c)     { return (c < PSU_CLUSTERS) ? cl[c].code  : FCODE_NONE; }
 bool         Safety_PowerIsOn(uint8_t c){ return (c < PSU_CLUSTERS) && cl[c].pwr_on; }
-uint8_t      Safety_TripCount(uint8_t c){ return (c < PSU_CLUSTERS) ? cl[c].trip_count : 0u; }
+uint16_t     Safety_TripCount(uint8_t c){ return (c < PSU_CLUSTERS) ? cl[c].trip_count : 0u; }
+uint8_t      Safety_LastCause(uint8_t c){ return (c < PSU_CLUSTERS) ? cl[c].last_cause : PSU_TRIP_CAUSE_NONE; }
+bool         Safety_FtActive(uint8_t c) { return (c < PSU_CLUSTERS) && (Comm_DcmFault() & k_hw[c].ft_mask) != 0u; }

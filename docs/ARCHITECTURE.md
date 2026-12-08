@@ -107,7 +107,7 @@ Quét: mỗi kênh đọc ADC_CONFIG, VBUS, CURRENT, DIETEMP bằng `HAL_I2C_Mem
  SAFE_BOOT(500 ms) → SAFE_OFF ──PC bật & ≥100 ms──► SAFE_ARMING(400 ms) ──► SAFE_ON
  SAFE_ON/ARMING ──(lỗi INA, FT của DCM, hoặc FastTrip từ ISR)──► SAFE_TRIPPED
  SAFE_TRIPPED ──CLR_FAULT──► SAFE_OFF            SAFE_TRIPPED với trip_count≥3 ──► SAFE_LOCKOUT (chỉ reset mới thoát)
- trip_count về 0 sau 10 s chạy ổn ở SAFE_ON (không bị CLR_FAULT reset)
+ trip_count = tổng số lần trip từ lúc reset (u16, không bị xoá)
 ```
 Mã lỗi: OVERCUR, OVERVOLT, UNDERVOLT, OVERTEMP, DCM (FT), BUS. Trip từ ISR chưa biết mã; sau 100 ms
 phân loại từ diag (cả ở TRIPPED lẫn LOCKOUT). Mất liên lạc I²C chỉ cảnh báo (`SAFE_TRIP_ON_BUS_LOSS = 0`).

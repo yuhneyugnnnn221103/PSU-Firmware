@@ -21,24 +21,24 @@ void PsuMon_Build(uint8_t *f, const psu_mon_t *m)
 
     if (m->trip != NULL) memcpy(&f[PSU_MON_OFF_TRIP], m->trip, PSU_TRIP_BYTES);
 
-    uint8_t *x = &f[PSU_MON_OFF_SPARE];
+    uint8_t *x = &f[PSU_MON_OFF_EXT];
+    x[0] = (uint8_t)((m->pwr_bits & 0x0Fu) | ((m->ft_bits & 0x0Fu) << 4));
     for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
-        x[3u * c]      = m->safe_state[c];
-        x[3u * c + 1u] = m->pwr_on[c] ? 0x01u : 0x00u;
-        x[3u * c + 2u] = m->trip_count[c];
+        uint8_t *e = &x[1u + 4u * c];
+        e[0] = m->safe_state[c];
+        e[1] = (uint8_t)(m->trip_count[c] >> 8);
+        e[2] = (uint8_t)m->trip_count[c];
+        e[3] = m->last_cause[c];
     }
-    x[12] = (uint8_t)m->slot;
-
-    x[17] = m->last_cmd;
-    x[18] = m->last_result;
-    x[19] = (uint8_t)(m->last_count >> 8); x[20] = (uint8_t)m->last_count;
-    for (uint8_t i = 0; i < PSU_DIAG_COUNT; i++) {
-        x[21u + 2u * i]      = (uint8_t)(m->diag[i] >> 8);
-        x[21u + 2u * i + 1u] = (uint8_t)m->diag[i];
-    }
-    x[39] = (uint8_t)(m->uptime_s >> 24); x[40] = (uint8_t)(m->uptime_s >> 16);
-    x[41] = (uint8_t)(m->uptime_s >> 8);  x[42] = (uint8_t)m->uptime_s;
-    x[43] = (uint8_t)PSU_PROTO_REV;
+    x[17] = (uint8_t)m->slot;
+    x[18] = m->last_cmd;
+    x[19] = m->last_result;
+    x[20] = (uint8_t)(m->last_count >> 8);  x[21] = (uint8_t)m->last_count;
+    x[22] = (uint8_t)(m->rx_badcrc >> 8);   x[23] = (uint8_t)m->rx_badcrc;
+    x[24] = (uint8_t)(m->tx_skipped >> 8);  x[25] = (uint8_t)m->tx_skipped;
+    x[26] = (uint8_t)(m->uptime_s >> 24);   x[27] = (uint8_t)(m->uptime_s >> 16);
+    x[28] = (uint8_t)(m->uptime_s >> 8);    x[29] = (uint8_t)m->uptime_s;
+    x[30] = (uint8_t)PSU_PROTO_REV;
 
     Psu_FrameSeal(f, PSU_LEN_MONITOR);
 }

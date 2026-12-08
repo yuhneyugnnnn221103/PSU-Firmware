@@ -86,8 +86,11 @@ int main(void)
         CHECK(Safety_State(0)==SAFE_TRIPPED && Safety_TripCount(0)==n, "trip lan %d (count=%u)", n, Safety_TripCount(0));
         Safety_Control(0x00, true); clear_diag();
     }
-    power_up(); run(SAFE_STABLE_MS + 50);
-    CHECK(Safety_TripCount(0)==0, "chay on dinh -> dem trip ve 0");
+    CHECK(Safety_LastCause(0)==PSU_TRIP_B_INA(0)*8u+1u, "ma nguyen nhan lan trip gan nhat = INA1 SHNTOL (TRIP19 bit1 = id 145)");
+    power_up(); run(20000);
+    CHECK(Safety_TripCount(0)==6, "chay on dinh KHONG reset trip_count (tong tu luc reset)");
+    CHECK(Safety_LastCause(0)==PSU_TRIP_B_INA(0)*8u+1u, "ma nguyen nhan giu nguyen sau ClearTrip");
+    CHECK(Safety_LastCause(1)==PSU_TRIP_CAUSE_NONE && Safety_TripCount(1)==0, "cum 2: chua trip");
 
     /* --- Duong nhanh (ISR): theo INA, INA4 bo qua --- */
     fresh_start(); power_up();
@@ -100,9 +103,9 @@ int main(void)
     CHECK(Safety_State(0)==SAFE_TRIPPED && Safety_Code(0)==FCODE_NONE, "TRIPPED chua co ma");
     devs[2].diag_sticky |= INA228_FLAG_BUSOL;
     run(SAFE_SETTLE_MS + 5);
-    CHECK(Safety_Code(0)==FCODE_OVERVOLT && (PsuTrip_Bytes()[PSU_TRIP_B_INA_V] & 0x04), "ma loi phan loai sau settle; bit BUSOL INA3");
+    CHECK(Safety_Code(0)==FCODE_OVERVOLT && (PsuTrip_Bytes()[PSU_TRIP_B_INA(2)] & PSU_TRIP_INA_BUSOL), "ma loi phan loai sau settle; bit BUSOL INA3");
     fresh_start(); power_up(); Safety_FastTrip(0); run(SAFE_SETTLE_MS + 10);
-    CHECK(Safety_Code(0)==FCODE_BUS && (PsuTrip_Bytes()[PSU_TRIP_B_MISC] & PSU_TRIP_MISC_UNKNOWN), "khong co diag -> BUS + bit UNKNOWN");
+    CHECK(Safety_Code(0)==FCODE_BUS && (PsuTrip_Bytes()[PSU_TRIP_B_SYS] & PSU_TRIP_SYS_UNKNOWN) && Safety_LastCause(0)==PSU_TRIP_B_SYS*8u+6u, "khong co diag -> BUS + bit UNKNOWN (id 246)");
 
     /* --- So nguong tren STM (cum 1): I_OUT_ADC2 MAX, TEMP_ADC3 MIN --- */
     fresh_start();
@@ -115,14 +118,14 @@ int main(void)
     CHECK(Safety_State(0)==SAFE_ON && !PsuTrip_Any(), "trong nguong");
     devs[1].raw.current_reg24 = 0x110000; run(5);
     CHECK(Safety_State(0)==SAFE_TRIPPED && Safety_Code(0)==FCODE_THRESHOLD, "I_OUT_ADC2 vuot MAX (state=%d code=%d)", Safety_State(0), Safety_Code(0));
-    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==0x02 && PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN]==0, "TRIP1 bit1");
+    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==0x02 && PsuTrip_Bytes()[PSU_TRIP_B_MIN(0)]==0, "TRIP1 bit1");
     devs[1].raw.current_reg24 = 0x000010; run(2000);
-    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_SW_MAX]==0x02, "trip giu nguyen khi gia tri tro lai binh thuong");
+    CHECK(PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)]==0x02, "trip giu nguyen khi gia tri tro lai binh thuong");
     Safety_Control(0x00, true);
     CHECK(!PsuTrip_Any() && Safety_State(0)==SAFE_OFF, "ClearTrip xoa");
     power_up();
     devs[2].raw.dietemp_raw = 0x0010; run(5);                /* duoi MIN 0x100 */
-    CHECK(Safety_State(0)==SAFE_TRIPPED && (PsuTrip_Bytes()[PSU_TRIP_B_SW_MIN] & (1u<<(PSU_DCM_PER_CLUSTER+2))), "TEMP_ADC3 duoi MIN -> TRIP2 bit5");
+    CHECK(Safety_State(0)==SAFE_TRIPPED && (PsuTrip_Bytes()[PSU_TRIP_B_MIN(0)] & (1u<<(PSU_DCM_PER_CLUSTER+2))), "TEMP_ADC3 duoi MIN -> TRIP10 bit5");
 
     /* Duoi MIN chi tinh khi ON: luc OFF/ARMING gia tri ~ 0 khong trip */
     fresh_start();
@@ -137,14 +140,17 @@ int main(void)
     /* --- Co phan cung INA -> bit trip --- */
     fresh_start(); thr_none(); power_up();
     devs[2].diag_sticky |= INA228_FLAG_SHNTOL | INA228_FLAG_BUSOL; run(3);
-    CHECK(Safety_Code(0)==FCODE_OVERCUR && (PsuTrip_Bytes()[PSU_TRIP_B_INA_OC] & 0x04) && (PsuTrip_Bytes()[PSU_TRIP_B_INA_V] & 0x04), "co INA3 -> TRIP3/TRIP4 bit 2");
+    CHECK(Safety_Code(0)==FCODE_OVERCUR && PsuTrip_Bytes()[PSU_TRIP_B_INA(2)] == (PSU_TRIP_INA_SHNTOL | PSU_TRIP_INA_BUSOL), "co INA3 -> TRIP21 bit1 (SHNTOL) + bit3 (BUSOL)");
     Safety_ClearFault(); clear_diag();
     CHECK(!PsuTrip_Any(), "ClearTrip xoa bit INA");
 
     /* --- Chan FT cua DCM thuoc cum 1 (ca FT4) --- */
     fresh_start(); power_up(); dcm = 0x08; run(3);
-    CHECK(Safety_Code(0)==FCODE_DCM && (PsuTrip_Bytes()[PSU_TRIP_B_TEMP_FT] & 0x40), "FT cua DCM4 -> bit 6 cua TRIP5");
+    CHECK(Safety_Code(0)==FCODE_DCM && (PsuTrip_Bytes()[PSU_TRIP_B_MAX(0)] & PSU_TRIP_BIT_FT) && Safety_FtActive(0) && !Safety_FtActive(1), "FT cua DCM4 -> bit 6 cua TRIP1");
+    run(SAFE_SETTLE_MS + 10);
+    CHECK(Safety_LastCause(0)==6u, "ma nguyen nhan FT cum 1 = byte 0 bit 6 = id 6");
     dcm = 0;
+    CHECK(!Safety_FtActive(0), "FT tuc thoi het khi chan nha");
 
     /* --- Safety_ForceOff: ghi BSRR reset bit, khong phu thuoc state --- */
     fake_gpiob.BSRR = 0;

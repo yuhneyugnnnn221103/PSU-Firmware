@@ -33,18 +33,18 @@ Lỗi cố ý nên thử: `BEGIN` 21 byte kiểu cũ (không có ACK hợp lệ)
 4. Cứu hộ: cấp nguồn lại trong khi PC gửi `INFO` mỗi 30–50 ms → bootloader ở lại recovery (LED nhấp nhanh).
 
 ## 3. Giám sát và cấu hình (app)
-1. `02 02` → khung 310 byte, CRC đúng. Kiểm tra byte 238.. (xem mục 3 của PSU_PROTOCOL.md):
+1. `02 02` → khung 310 byte, CRC đúng. Kiểm tra byte 259.. (xem mục 3 của PSU_PROTOCOL.md):
    `rx_frames` (+21) và `tx_sent` (+26) tăng theo từng lần hỏi; `rx_badcrc`, `rx_badaddr`, `tx_skipped`, `tx_error`, `tx_stuck` = 0; uptime (+39) tăng.
 2. Nhiệt độ/dòng của DCM1..3 đổi theo thực tế (INA nào chưa gắn → 00 và LED xanh 3 nháy).
 3. Ghi cấu hình `04 04` (915 byte) khi mọi cụm `OFF` rồi `03 03` đọc lại: khớp từng byte. Kiểm tra +17 = `04`, +18 = `0`, +19 tăng 1.
-4. Ghi cấu hình khi cụm 1 đang `ON`: được nhận (+18 = `0`), `03 03` đọc lại khớp; ngưỡng phần mềm có hiệu lực ngay, thanh ghi INA của cụm 1 chưa đổi cho đến khi tắt cụm (về OFF thì INA nạp theo cấu hình mới). Cụm 1 không bị trip trong lúc ghi. Riêng khi bank đầy (khoảng mỗi 90 lần ghi) mà cụm đang bật: +18 = `4`, cấu hình cũ giữ nguyên; tắt cụm rồi ghi lại thì được.
+4. Ghi cấu hình khi cụm 1 đang `ON`: được nhận (byte 278 = `0`), `03 03` đọc lại khớp; ngưỡng phần mềm có hiệu lực ngay, thanh ghi INA của cụm 1 chưa đổi cho đến khi tắt cụm (về OFF thì INA nạp theo cấu hình mới). Cụm 1 không bị trip trong lúc ghi. Riêng khi bank đầy (khoảng mỗi 90 lần ghi) mà cụm đang bật: byte 278 = `4`, cấu hình cũ giữ nguyên; tắt cụm rồi ghi lại thì được.
 5. Reset PSU rồi `03 03`: cấu hình còn nguyên (lưu Flash).
 
 ## 4. Điều khiển (không tải)
-1. `01 01` Mask `01` → trạng thái cụm 1 (byte 238) `1 → 2 → 3` (OFF → ARMING → ON), `PWR_EN` (239) = 1; +17 = `01`, +18 = `0`.
+1. `01 01` Mask `01` → trạng thái cụm 1 (byte 260) `1 → 2 → 3` (OFF → ARMING → ON), `PWR_EN` (byte 259 bit 0) = 1; byte 277 = `01`, 278 = `0`.
 2. Mask `00` → về OFF, `PWR_EN` = 0.
-3. Tạo trip (ngưỡng dòng/nhiệt độ nhỏ trong cấu hình, hoặc cờ INA) → TRIPPED (4), trip code TRIP1..6 (byte 228..233) có bit; bật lại khi TRIPPED: +18 = `2`.
-4. `ClearTrip` → về OFF, trip code về 0; lệnh bật cùng khung bị bỏ qua (+18 = `2`).
+3. Tạo trip (ngưỡng dòng/nhiệt độ nhỏ trong cấu hình, hoặc cờ INA) → TRIPPED (4), trip code (byte 228..258) có bit, `trip_count` (261..262) tăng 1, mã nguyên nhân (263) đúng bit; bật lại khi TRIPPED: byte 278 = `2`.
+4. `ClearTrip` → về OFF, trip code về 0; lệnh bật cùng khung bị bỏ qua (byte 278 = `2`).
 5. Mask bit 1..3 (cụm 2..4, chưa có phần cứng): bỏ qua, không có `PWR_EN` mới.
 
 ## 5. Truyền thông

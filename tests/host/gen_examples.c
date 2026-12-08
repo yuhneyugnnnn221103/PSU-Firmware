@@ -125,11 +125,12 @@ int main(void)
     m.slot = 'A';
     m.cur24[0] = 0x00123456u; m.temp[0] = 0x0A00; m.fresh_mask = 0x01;
     m.last_cmd = 0x01; m.last_result = PSU_RES_OK; m.last_count = 1;
-    m.diag[0] = 5; m.diag[5] = 5; m.uptime_s = 60;
+    for (int c = 0; c < 4; c++) m.last_cause[c] = 0xFF;
+    m.uptime_s = 60;
     PsuMon_Build(f, &m);
-    show("81 81 Giam sat (vi du: cum 1 OFF, DCM1 co du lieu, 5 khung da nhan)",
-         "Byte 5..7 = I_OUT_ADC1 (00123456), 8..10 = TEMP_ADC1 (000A00). Byte 228..237 = TRIP1..10. "
-         "Vung du phong tu byte 238 (xem PSU_PROTOCOL.md muc 3). Truong khong co du lieu = 00.", f, PSU_LEN_MONITOR);
+    show("81 81 Giam sat (vi du: cum 1 OFF, DCM1 co du lieu, chua co loi)",
+         "Byte 5..7 = I_OUT_ADC1 (00123456), 8..10 = TEMP_ADC1 (000A00). Byte 228..258 = TRIP1..31. "
+         "Vung mo rong tu byte 259 (xem PSU_PROTOCOL.md muc 3). Truong khong co du lieu = 00.", f, PSU_LEN_MONITOR);
 
     return 0;
 }

@@ -44,60 +44,43 @@ và các **mở rộng / khác biệt** so với file đó. Code: `shared_lib/ps
 - **Cụm 1** nhận dữ liệu của INA1..3 theo DCM: `I_OUT_ADCn` ← thanh ghi CURRENT thô của INAn (3 byte, dữ liệu ở bit 23..4, có dấu);
   `TEMP_ADCn` ← thanh ghi DIETEMP thô 16 bit của INAn, đặt ở 2 byte thấp (byte cao = `00`), có dấu.
   Phía giao diện tự dịch phải/xử lý dấu. **VBUS không hiển thị.** DCM mất dữ liệu gửi `00`.
-- Cụm 2..4, cụm Supply, RTC: `00`. 10 byte **Trip**: xem mục 6.
-- **Vùng dự phòng 68 byte** (byte 239..306 theo cách đếm của tài liệu; 238..305 theo cách đếm từ 0) là **mở rộng của firmware**:
+- Cụm 2..4, cụm Supply, RTC: `00`. 31 byte **Trip** (byte 228..258): xem mục 6.
+- **Vùng mở rộng của firmware** (byte 259..305, đếm từ 0; tuyệt đối, khớp `docs/PSU_Message_Spec_newTripCodeMonitor_v4.xlsx`), `PSU_PROTO_REV = 2`:
 
-| Offset | Nội dung |
+| Byte | Nội dung |
 |---|---|
-| +0..+2 | cụm 1: `safe_state` (0 BOOT, 1 OFF, 2 ARMING, 3 ON, 4 TRIPPED), trạng thái PWR_EN (1 bật / 0 tắt), số lần trip liên tiếp |
-| +3..+5 / +6..+8 / +9..+11 | cụm 2 / 3 / 4 (cùng 3 byte) |
-| +12 | slot firmware đang chạy (`A` = app) |
-| +13..+16 | 0 (dự phòng; trước đây là số version u32, **đã bỏ**: version là chuỗi, xem `99 99`) |
-| +17 | lệnh điều khiển/cấu hình gần nhất: `01` điều khiển, `04` ghi cấu hình, `00` chưa có lệnh nào |
-| +18 | kết quả lệnh đó: `0` OK, `1` ghi cấu hình bị từ chối (còn cụm chưa OFF), `2` lệnh bật bị từ chối (cụm đang TRIPPED, hoặc vừa ClearTrip trong cùng khung), `3` ghi Flash thất bại, `4` ghi cấu hình bị hoãn (cần xoá sector Flash mà còn cụm cấp nguồn, gửi lại sau). Mã `1` không còn dùng |
-| +19..+20 | bộ đếm số lệnh đã ghi nhận ở +17 (u16 BE, tràn quay vòng) |
-| +21..+38 | 9 bộ đếm chẩn đoán truyền thông, mỗi cái u16 BE tràn quay vòng, theo thứ tự: `rx_frames` (khung hợp lệ), `rx_badcrc`, `rx_badaddr`, `rx_uart_err`, `rx_overrun`, `tx_sent`, `tx_skipped`, `tx_error`, `tx_stuck` (cộng gộp cả 3 cổng) |
-| +39..+42 | thời gian chạy kể từ lần reset gần nhất (giây, u32 BE) |
-| +43 | phiên bản giao thức (hiện `1`) |
-| +44..+67 | 0 (dự phòng) |
+| 259 | bit 0..3 = PWR_EN cụm 1..4 (1 bật); bit 4..7 = FT cụm 1..4 (tức thời, 1 = chân FT đang active) |
+| 260..263 | cụm 1: `safe_state` (0 BOOT, 1 OFF, 2 ARMING, 3 ON, 4 TRIPPED), `trip_count` u16 BE, mã nguyên nhân lần trip gần nhất |
+| 264..267 / 268..271 / 272..275 | cụm 2 / 3 / 4 (cùng 4 byte; cụm chưa có phần cứng: OFF, 0, `FF`) |
+| 276 | slot firmware đang chạy (`A` = app) |
+| 277 | lệnh điều khiển/cấu hình gần nhất: `01` điều khiển, `04` ghi cấu hình, `00` chưa có lệnh nào |
+| 278 | kết quả lệnh đó: `0` OK, `2` lệnh bật bị từ chối (cụm đang TRIPPED, hoặc vừa ClearTrip trong cùng khung), `3` ghi Flash thất bại, `4` ghi cấu hình bị hoãn (cần xoá sector Flash mà còn cụm cấp nguồn, gửi lại sau). Mã `1` không còn dùng |
+| 279..280 | bộ đếm số lệnh đã ghi nhận ở 277 (u16 BE, tràn quay vòng) |
+| 281..282 | `rx_badcrc` (u16 BE, tràn quay vòng) |
+| 283..284 | `tx_skipped` (u16 BE): phản hồi không phát được (cổng bận + HAL từ chối + phát quá hạn) |
+| 285..288 | thời gian chạy kể từ lần reset gần nhất (giây, u32 BE) |
+| 289 | phiên bản giao thức (hiện `2`) |
+| 290..305 | 0 (dự phòng) |
 
-Điều khiển (`01 01`) và ghi cấu hình (`04 04`) không có ACK: PC kiểm tra bằng cách hỏi giám sát lần nữa và xem +17/+18/+19 (bộ đếm tăng thêm 1 và kết quả là `0`).
-Chỗ chưa có dữ liệu thật (cụm 2..4, Supply, RTC, VBUS…) giữ `00`.
-
-## 4. Điều khiển `01 01`
-Bit *c* của Mask điều khiển EN của cụm *c+1* (bit0 = cụm 1 = chân `PWR_EN`); bit của cụm chưa có phần cứng bỏ qua.
-Mỗi lệnh ghi đè trạng thái bật/tắt. `ClearTrip = 0x01` áp dụng cho **toàn PSU** (một byte duy nhất):
-- xoá mọi trip code và cờ tích luỹ của INA; mọi cụm đang TRIPPED về OFF và huỷ yêu cầu bật;
-- cụm vừa thoát TRIPPED **bỏ qua lệnh bật trong cùng khung** (PC gửi lệnh bật ở khung sau); cụm khác bật/tắt theo Mask, ClearTrip không tắt nguồn cụm đang ON.
-Lệnh bật bị từ chối (cụm đang TRIPPED hoặc đang nạp code) → bỏ qua im lặng (không ACK).
-
-## 5. Cấu hình `04 04` / `82 82`
-- Phần dữ liệu 904 byte (sau Mask 2 byte) được **lưu nguyên vào Flash** (cfg_store, nhiều bản ghi, chốt bằng CRC32): cụm DCM, INA, ngưỡng Supply, dự phòng.
-  `82 82` trả đúng nội dung đã ghi (để PC đọc lại so sánh). Chưa lưu → trả cấu hình mặc định (INA mặc định, còn lại 0).
-- Mask `FF FF` coi như ghi đè toàn bộ. **Ghi được ở mọi trạng thái, kể cả khi cụm đang cấp nguồn.** Ngưỡng phần mềm (36 byte đầu mỗi cụm) có hiệu lực ngay. Thanh ghi INA của cụm đang cấp nguồn (EN cao, kể cả ARMING) **chưa nạp** vì phải RESET IC (tắt ALERT, đổi thang đo); chúng được nạp khi cụm về OFF, đến lúc đó IC giữ cấu hình cũ. Ngoại lệ duy nhất: nếu lần ghi cần xoá sector Flash (bank đầy → nén, hoặc bank chưa khởi tạo) mà còn cụm cấp nguồn thì **hoãn** (kết quả `4`, cấu hình cũ giữ nguyên), vì xoá sector chặn CPU, kể cả ngắt trip, hàng trăm ms.
-- **INA1..3**: 9 thanh ghi/INA nạp thẳng vào IC (khi khởi động, và sau khi ghi nếu cụm đang OFF; nếu cụm đang cấp nguồn thì hoãn đến khi về OFF). `SHUNT_CAL = 0` ⇒ dùng mặc định của INA đó (`ina228_cfg.h`); bit RST/RSTACC của CONFIG bị xoá.
-  Khối INA4 chỉ lưu và trả lại.
-- **Ngưỡng dưới của INA (`SUVL`, `BUVL`) chỉ được nạp khi cụm chứa INA đó ở SAFE_ON**; lúc OFF/ARMING IC giữ giá trị "tắt".
-  Lý do (C3): điện áp bus thấp hơn `BUVL` khi nguồn tắt/đang lên là bình thường, nhưng chân ALERT (ALATCH=1) bị kéo xuống liên tục và
-  `Safety_FastTrip` (cắt ngay ở ARMING) có thể cắt nhầm. Ngưỡng *trên* (`SOVL`, `BOVL`, `TEMP_LIMIT`) vẫn nạp luôn → bảo vệ quá dòng ở ARMING giữ nguyên tốc độ.
-  **Chưa kiểm chứng trên board.**
+`trip_count` là **tổng** số lần trip từ lúc reset (không bị ClearTrip hay chạy ổn xoá). Mã nguyên nhân = `(byte − 228) × 8 + bit` của bit set có id nhỏ nhất thuộc cụm đó khi trip được phân loại
+(sau ~100 ms từ lúc cắt, hoặc lúc ClearTrip nếu đến sớm hơn); `FF` = chưa có trip nào. Giữ nguyên sau ClearTrip.
 
 ## 6. Trip code và so sánh ngưỡng (STM tự so)
 - Ngưỡng lấy từ **36 byte đầu của khối mỗi cụm** trong cấu hình: `I_OUT_ADC1..3`, `TEMP_ADC1..3` (MAX rồi MIN, 3 byte). So với giá trị thô cùng đơn vị bản tin giám sát.
   Dòng so sánh **có dấu 24 bit**; nhiệt độ lấy **16 bit thấp, có dấu**. **Giá trị 0 = tắt ngưỡng đó** (cả MAX lẫn MIN). Ngưỡng Supply chỉ lưu, không dùng.
-- Chỉ so khi cụm **SAFE_ON**; cần `PSU_TRIP_CONFIRM_N` (= 2) mẫu mới liên tiếp (~60 ms/mẫu) vượt ngưỡng mới latch. Hiện chỉ cụm 1 có bảng bit.
+- Chỉ so khi cụm **SAFE_ON**; cần `PSU_TRIP_CONFIRM_N` (= 2) mẫu mới liên tiếp (~60 ms/mẫu) vượt ngưỡng mới latch. Cả 4 cụm có bit riêng; cụm chưa có phần cứng không có dữ liệu tươi nên không trip.
 - Trip code **latch cho đến khi nhận ClearTrip** (không tự xoá khi giá trị trở lại bình thường; chưa lưu qua reset).
-- **Bảng bit dưới đây là TẠM THỜI** – chờ bảng chính thức (sửa ở `psu_trip.h`):
+- Bảng bit (`TRIPn` = byte `227 + n`), khớp Excel v4 (sửa ở `psu_trip.h`):
 
-| Byte | Ý nghĩa (cụm 1) |
+| Byte | Ý nghĩa |
 |---|---|
-| TRIP1 | bit n (0..2) = `I_OUT_ADC(n+1)` vượt **MAX**; bit 3+n = `TEMP_ADC(n+1)` vượt **MAX** |
-| TRIP2 | như TRIP1 nhưng dưới **MIN** |
-| TRIP3 | bit n = INA n báo SHNTOL/POL (quá dòng/công suất); bit 3+n = SHNTUL |
-| TRIP4 | bit n = BUSOL (quá áp bus); bit 3+n = BUSUL (sụt áp bus) |
-| TRIP5 | bit n (0..2) = TMPOL (quá nhiệt INA n); bit 3+n (n = 0..3) = chân FT của DCM n+1 |
-| TRIP6 | bit0 mất liên lạc I²C; bit1 cắt do ALERT nhưng không xác nhận được nguyên nhân; bit3 cấu hình INA không hợp lệ |
-| TRIP7..10 | 0 |
+| TRIP1/3/5/7 | DCM MAX của cụm 1..4: bit 0..2 = `I_OUT_ADC1..3` vượt MAX; bit 3..5 = `TEMP_ADC1..3` vượt MAX; bit 6 = chân FT của cụm; bit 7 dự phòng |
+| TRIP10/12/14/16 | DCM MIN của cụm 1..4: bit 0..5 như trên nhưng dưới MIN; bit 6, 7 = 0 |
+| TRIP2/4/6/8, TRIP11/13/15/17 | AMC/XDP MAX/MIN của cụm 1..4: chưa có phần cứng, = 0 |
+| TRIP9, TRIP18 | Supply MAX/MIN: = 0 |
+| TRIP19..22 | INA1..4: bit0 TMPOL, bit1 SHNTOL, bit2 SHNTUL, bit3 BUSOL, bit4 BUSUL (không còn POL); bit 5..7 dự phòng |
+| TRIP23..30 | XDP1..4 (2 byte mỗi XDP): chưa có phần cứng, = 0 |
+| TRIP31 | bit0 cấu hình INA không hợp lệ; bit1..4 không đọc được INA1..4 (đã gán bit, **chưa phát sinh**); bit5 mất liên lạc I²C; bit6 cắt do ALERT nhưng không xác nhận được nguyên nhân; bit7 dự phòng |
 
 ## 7. Nạp code (chỉ trong recovery)
 App **không** nạp firmware. Trình tự từ PC: `INFO` (`95 95`; app trả slot `A` + trạng thái trial; `info` = 0) → `ENTER_REC` (`98 98`; app ACK rồi reset ~50 ms sau)

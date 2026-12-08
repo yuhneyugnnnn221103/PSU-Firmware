@@ -225,9 +225,11 @@ static bool send_monitor(uint8_t port)
         if (ina228_is_fresh(d, now)) m.fresh_mask |= (uint8_t)(1u << i);
     }
     for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
-        m.safe_state[c] = (uint8_t)Safety_State(c);
-        m.trip_count[c] = Safety_TripCount(c);
-        m.pwr_on[c]     = Safety_PowerIsOn(c);
+        m.safe_state[c]  = (uint8_t)Safety_State(c);
+        m.trip_count[c]  = Safety_TripCount(c);
+        m.last_cause[c]  = Safety_LastCause(c);
+        if (Safety_PowerIsOn(c)) m.pwr_bits |= (uint8_t)(1u << c);
+        if (Safety_FtActive(c))  m.ft_bits  |= (uint8_t)(1u << c);
     }
     m.slot        = FwUpdate_RunningSlot();
     m.trip        = PsuTrip_Bytes();
@@ -235,11 +237,8 @@ static bool send_monitor(uint8_t port)
     m.last_cmd    = s_last_cmd;
     m.last_result = s_last_res;
     m.last_count  = s_last_cnt;
-    m.diag[0] = (uint16_t)s_stats.rx_frames;   m.diag[1] = (uint16_t)s_stats.rx_badcrc;
-    m.diag[2] = (uint16_t)s_stats.rx_badaddr;  m.diag[3] = (uint16_t)s_stats.rx_uart_err;
-    m.diag[4] = (uint16_t)s_stats.rx_overrun;  m.diag[5] = (uint16_t)s_stats.tx_sent;
-    m.diag[6] = (uint16_t)s_stats.tx_skipped;  m.diag[7] = (uint16_t)s_stats.tx_error;
-    m.diag[8] = (uint16_t)s_stats.tx_stuck;
+    m.rx_badcrc   = (uint16_t)s_stats.rx_badcrc;
+    m.tx_skipped  = (uint16_t)(s_stats.tx_skipped + s_stats.tx_error + s_stats.tx_stuck);
     m.uptime_s    = now / 1000u;
 
     PsuMon_Build(f, &m);

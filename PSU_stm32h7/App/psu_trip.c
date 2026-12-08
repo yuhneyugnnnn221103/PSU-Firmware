@@ -26,9 +26,6 @@ static int32_t thr_value(uint8_t k, uint32_t raw24)
     return is_current(k) ? sext24(raw24) : (int32_t)(int16_t)(raw24 & 0xFFFFu);
 }
 
-/* Cum nao da co bang bit trip (tam thoi chi cum 1) */
-static bool sw_assigned(uint8_t c) { return c == 0u; }
-
 void PsuTrip_Init(void)
 {
     memset(&s, 0, sizeof(s));
@@ -65,7 +62,7 @@ bool PsuTrip_Set(uint8_t byte_idx, uint8_t mask)
 bool PsuTrip_Evaluate(uint8_t c, bool armed, const psu_trip_in_t *in)
 {
     bool latched = false;
-    if (c >= PSU_CLUSTERS || !sw_assigned(c)) return false;
+    if (c >= PSU_CLUSTERS) return false;
 
     for (uint8_t n = 0; n < PSU_DCM_PER_CLUSTER; n++) {
         const bool new_sample = in->fresh[n] && (!s.have_stamp[c][n] || s.last_stamp[c][n] != in->stamp[n]);
@@ -89,20 +86,32 @@ bool PsuTrip_Evaluate(uint8_t c, bool armed, const psu_trip_in_t *in)
 
             if (s.has_max[c][k] && v > s.max[c][k]) {
                 if (s.viol_max[c][k] < 255u) s.viol_max[c][k]++;
-                if (s.viol_max[c][k] >= PSU_TRIP_CONFIRM_N && PsuTrip_Set(PSU_TRIP_B_SW_MAX, bit)) latched = true;
+                if (s.viol_max[c][k] >= PSU_TRIP_CONFIRM_N && PsuTrip_Set(PSU_TRIP_B_MAX(c), bit)) latched = true;
             } else {
                 s.viol_max[c][k] = 0u;
             }
 
             if (s.has_min[c][k] && v < s.min[c][k]) {
                 if (s.viol_min[c][k] < 255u) s.viol_min[c][k]++;
-                if (s.viol_min[c][k] >= PSU_TRIP_CONFIRM_N && PsuTrip_Set(PSU_TRIP_B_SW_MIN, bit)) latched = true;
+                if (s.viol_min[c][k] >= PSU_TRIP_CONFIRM_N && PsuTrip_Set(PSU_TRIP_B_MIN(c), bit)) latched = true;
             } else {
                 s.viol_min[c][k] = 0u;
             }
         }
     }
     return latched;
+}
+
+uint8_t PsuTrip_FirstCause(const uint8_t *idx, uint8_t n)
+{
+    for (uint8_t k = 0; k < n; k++) {
+        const uint8_t b = idx[k];
+        if (b >= PSU_TRIP_BYTES) continue;
+        for (uint8_t bit = 0; bit < 8u; bit++) {
+            if (s.trip[b] & (1u << bit)) return (uint8_t)(b * 8u + bit);
+        }
+    }
+    return PSU_TRIP_CAUSE_NONE;
 }
 
 void PsuTrip_Clear(void)

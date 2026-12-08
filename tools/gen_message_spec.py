@@ -158,12 +158,12 @@ def build():
     ws.cell(row=r, column=1, value="Các sheet").font = F_BOLD
     sheets = [
         ("Danh sach ban tin", "Toàn bộ CMD: hướng, độ dài, chế độ, phản hồi, nhóm chức năng"),
-        ("Giam sat", "02 02 (hỏi) và 81 81 (310 byte): ý nghĩa từng byte, vùng dự phòng"),
+        ("Giam sat", "02 02 (hỏi) và 81 81 (310 byte): ý nghĩa từng byte, vùng mở rộng 259..305"),
         ("Dieu khien", "01 01: Mask, ClearTrip, quy tắc, kết quả"),
         ("Cau hinh", "03 03, 04 04, 82 82: ảnh cấu hình 904 byte, ngưỡng, thanh ghi INA"),
         ("Nap code", "INFO, ENTER_REC, ERASE, BEGIN, DATA, SET/GET_VERSION, END, COMMIT, ACK + quy trình"),
         ("Ma va trang thai", "Status ACK, ý nghĩa 'info', slot, state, safe_state, kết quả lệnh"),
-        ("Trip code", "TRIP1..TRIP10 từng bit (bảng TẠM THỜI)"),
+        ("Trip code", "TRIP1..TRIP31 từng bit (khớp Excel v4)"),
         ("Vi du khung", "Khung mẫu có CRC do firmware sinh, kèm kiểm tra độ dài bằng công thức"),
     ]
     for j, (a, b) in enumerate(sheets, r + 1):
@@ -176,7 +176,7 @@ def build():
     msgs = [
         ("01 01", "Điều khiển", "D", "PC→PSU", 13, "App", "Không", "Mask bật/tắt từng cụm + ClearTrip"),
         ("02 02", "Hỏi giám sát", "G", "PC→PSU", 13, "App", "81 81", "[5..8] dự phòng = 00"),
-        ("81 81", "Giám sát", "G", "PSU→PC", 310, "App", "-", "Dòng/nhiệt độ DCM, trip code, trạng thái 4 cụm, chẩn đoán"),
+        ("81 81", "Giám sát", "G", "PSU→PC", 310, "App", "-", "Dòng/nhiệt độ DCM, trip code (31 byte), trạng thái 4 cụm, nguyên nhân trip gần nhất"),
         ("03 03", "Hỏi cấu hình", "C", "PC→PSU", 13, "App", "82 82", "[5..8] dự phòng = 00"),
         ("82 82", "Trả lời cấu hình", "C", "PSU→PC", 915, "App", "-", "Cùng bố cục 04 04 (Mask = 0); trả cấu hình đang dùng (đã lưu hoặc mặc định)"),
         ("04 04", "Ghi cấu hình", "C", "PC→PSU", 915, "App (mọi trạng thái)", "Không", "Lưu Flash rồi mới dùng; kiểm tra bằng 03 03 và 81 81 (+17..+19). Hoãn (+18 = 4) nếu cần xóa sector mà còn cụm cấp nguồn"),
@@ -224,34 +224,27 @@ def build():
         (23, 220, "Phần còn lại cụm 1, cụm DCM 2..4, cụm Supply", "-", "Không có phần cứng / dữ liệu. Không hiển thị VBUS. Giữ 00", ST_NA),
         (221, 227, "RTC", "7 byte", "Chưa đọc RTC. Giữ 00", ST_NA),
         ("SEC", "Trip code (xem sheet 'Trip code')"),
-        (228, 237, "TRIP1..TRIP10", "10 byte, mỗi bit một sự kiện", "Latch cho đến khi nhận ClearTrip. TRIP1..6 đã gán bit (bảng tạm thời, chỉ cụm 1); TRIP7..10 = 00", ST_TMP),
-        ("SEC", "Vùng dự phòng 68 byte (238..305) – mở rộng của firmware"),
-        (238, 238, "Cụm 1: safe_state", "u8", "0 BOOT, 1 OFF, 2 ARMING, 3 ON, 4 TRIPPED", ST_OK),
-        (239, 239, "Cụm 1: PWR_EN", "u8", "1 = chân PWR_EN đang bật, 0 = tắt", ST_OK),
-        (240, 240, "Cụm 1: trip_count", "u8", "Số lần trip liên tiếp (về 0 sau 10 s chạy ổn ở ON). Chỉ để báo cáo", ST_OK),
-        (241, 243, "Cụm 2: safe_state, PWR_EN, trip_count", "3 x u8", "Cụm chưa có phần cứng: luôn OFF (1), PWR_EN 0, trip 0", ST_OK),
-        (244, 246, "Cụm 3: safe_state, PWR_EN, trip_count", "3 x u8", "Như cụm 2", ST_OK),
-        (247, 249, "Cụm 4: safe_state, PWR_EN, trip_count", "3 x u8", "Như cụm 2", ST_OK),
-        (250, 250, "Slot firmware", "ASCII", "'A' = app đang chạy, '?' = không xác định (link sai)", ST_OK),
-        (251, 254, "Dự phòng (trước là số version u32, đã bỏ)", "4 byte", "Luôn 00. Version là chuỗi: dùng GET_VERSION (99 99)", ST_RES),
-        (255, 255, "Lệnh gần nhất", "u8", "0x01 điều khiển, 0x04 ghi cấu hình, 0x00 chưa có lệnh nào", ST_OK),
-        (256, 256, "Kết quả lệnh gần nhất", "u8", "0 OK; 2 lệnh bật bị từ chối (TRIPPED hoặc vừa ClearTrip cùng khung); 3 ghi Flash lỗi; 4 ghi cấu hình bị hoãn (cần xóa sector mà còn cụm cấp nguồn). Mã 1 không còn dùng", ST_OK),
-        (257, 258, "Bộ đếm lệnh", "u16", "Số lệnh đã ghi nhận ở 255 (tràn quay vòng). Tăng 1 sau mỗi lệnh điều khiển/ghi cấu hình", ST_OK),
-        (259, 260, "rx_frames", "u16", "Số khung hợp lệ (đúng CRC, đúng địa chỉ), cộng gộp 3 cổng", ST_OK),
-        (261, 262, "rx_badcrc", "u16", "Số khung sai CRC", ST_OK),
-        (263, 264, "rx_badaddr", "u16", "Số khung đúng CRC nhưng sai địa chỉ", ST_OK),
-        (265, 266, "rx_uart_err", "u16", "Lỗi UART (khung/nhiễu/tràn)", ST_OK),
-        (267, 268, "rx_overrun", "u16", "Bộ đệm nhận DMA gần đầy", ST_OK),
-        (269, 270, "tx_sent", "u16", "Số khung đã phát", ST_OK),
-        (271, 272, "tx_skipped", "u16", "Bỏ phản hồi vì cổng bận (hoặc RTS# nếu COMM_FT232_CHECK_RTS=1)", ST_OK),
-        (273, 274, "tx_error", "u16", "HAL từ chối phát", ST_OK),
-        (275, 276, "tx_stuck", "u16", "Phát quá hạn, bị huỷ", ST_OK),
-        (277, 280, "Thời gian chạy", "u32", "Giây kể từ lần reset gần nhất", ST_OK),
-        (281, 281, "Phiên bản giao thức", "u8", "Hiện 1", ST_OK),
-        (282, 305, "Dự phòng", "24 byte", "Giữ 00", ST_RES),
+        (228, 258, "TRIP1..TRIP31", "31 byte, mỗi bit một sự kiện", "Latch cho đến khi nhận ClearTrip. TRIPn = byte 227+n; xem sheet 'Trip code'. Bit của phần cứng chưa có = 0", ST_OK),
+        ("SEC", "Vùng mở rộng của firmware (259..305)"),
+        (259, 259, "PWR_EN và FT", "u8", "bit 0..3 = PWR_EN cụm 1..4 (1 = bật); bit 4..7 = FT cụm 1..4 (tức thời, 1 = chân FT đang active)", ST_OK),
+        (260, 260, "Cụm 1: safe_state", "u8", "0 BOOT, 1 OFF, 2 ARMING, 3 ON, 4 TRIPPED", ST_OK),
+        (261, 262, "Cụm 1: trip_count", "u16", "TỔNG số lần trip từ lúc reset (tràn quay vòng, không bị xoá bởi ClearTrip hay chạy ổn)", ST_OK),
+        (263, 263, "Cụm 1: nguyên nhân trip gần nhất", "u8", "(byte-228)*8+bit, 0..247; 0xFF = chưa có. Là bit có id nhỏ nhất đang set của cụm đó khi trip được phân loại", ST_OK),
+        (264, 267, "Cụm 2: safe_state, trip_count, nguyên nhân", "u8 + u16 + u8", "Như cụm 1. Cụm chưa có phần cứng: OFF (1), 0, 0xFF", ST_OK),
+        (268, 271, "Cụm 3: safe_state, trip_count, nguyên nhân", "u8 + u16 + u8", "Như cụm 2", ST_OK),
+        (272, 275, "Cụm 4: safe_state, trip_count, nguyên nhân", "u8 + u16 + u8", "Như cụm 2", ST_OK),
+        (276, 276, "Slot firmware", "ASCII", "'A' = app đang chạy, '?' = không xác định (link sai)", ST_OK),
+        (277, 277, "Lệnh gần nhất", "u8", "0x01 điều khiển, 0x04 ghi cấu hình, 0x00 chưa có lệnh nào", ST_OK),
+        (278, 278, "Kết quả lệnh gần nhất", "u8", "0 OK; 2 lệnh bật bị từ chối (TRIPPED hoặc vừa ClearTrip cùng khung); 3 ghi Flash lỗi; 4 ghi cấu hình bị hoãn (cần xóa sector mà còn cụm cấp nguồn). Mã 1 không còn dùng", ST_OK),
+        (279, 280, "Bộ đếm lệnh", "u16", "Số lệnh đã ghi nhận ở 277 (tràn quay vòng). Tăng 1 sau mỗi lệnh điều khiển/ghi cấu hình", ST_OK),
+        (281, 282, "rx_badcrc", "u16", "Số khung sai CRC (cộng gộp các cổng, tràn quay vòng)", ST_OK),
+        (283, 284, "tx_skipped", "u16", "Số phản hồi không phát được: cổng bận, HAL từ chối phát, hoặc phát quá hạn bị huỷ (gộp tx_skipped + tx_error + tx_stuck)", ST_OK),
+        (285, 288, "Thời gian chạy", "u32", "Giây kể từ lần reset gần nhất", ST_OK),
+        (289, 289, "Phiên bản giao thức", "u8", "PSU_PROTO_REV = 2", ST_OK),
+        (290, 305, "Dự phòng", "16 byte", "Luôn 00", ST_RES),
     ] + frame_tail_rows(310)
     r = bytemap(ws, r, rows)
-    put(ws, r + 1, ["Ghi chú", "", "", "Kênh INA không 'tươi' (mất liên lạc) thì I_OUT_ADC/TEMP_ADC của DCM đó gửi 00. Bộ đếm 16 bit tràn quay vòng."])
+    put(ws, r + 1, ["Ghi chú", "", "", "Kênh INA không 'tươi' (mất liên lạc) thì I_OUT_ADC/TEMP_ADC của DCM đó gửi 00. Bộ đếm 16 bit tràn quay vòng (trip_count, rx_badcrc, tx_skipped, bộ đếm lệnh)."])
     ws.merge_cells(start_row=r + 1, start_column=4, end_row=r + 1, end_column=7)
 
     # ------------------------------------------------------------------ 4. Dieu khien
@@ -271,7 +264,7 @@ def build():
         "Cụm đang TRIPPED: lệnh bật bị từ chối (im lặng). PC phải gửi ClearTrip trước, rồi gửi lệnh bật ở KHUNG SAU.",
         "ClearTrip và lệnh bật cùng một khung: cụm vừa thoát TRIPPED bỏ qua lệnh bật trong khung đó (cụm khác bật/tắt theo Mask).",
         "Trình tự bật: OFF -> ARMING (chờ SAFE_ARM_MS = 400 ms, tối thiểu 100 ms ở OFF) -> ON. Khi ON mới so ngưỡng và nạp ngưỡng dưới INA.",
-        "Không có ACK: kiểm tra bằng 81 81: byte 238 (safe_state) và 255..258 (lệnh cuối = 0x01, kết quả 0/2, bộ đếm tăng).",
+        "Không có ACK: kiểm tra bằng 81 81: byte 260 (safe_state) và 277..280 (lệnh cuối = 0x01, kết quả 0/2, bộ đếm tăng).",
         "ENTER_REC và nạp code chỉ khi MỌI cụm OFF. Ghi cấu hình nhận ở mọi trạng thái (hoãn nếu cần xóa sector mà còn cụm cấp nguồn).",
         "Mọi cụm trip chỉ cắt nguồn và giữ TRIPPED đến ClearTrip (không còn LOCKOUT).",
     ]
@@ -345,7 +338,7 @@ def build():
     for t in [
         "Chỉ so sánh khi cụm ở trạng thái ON (ở OFF/ARMING bỏ qua và xoá bộ đếm).",
         "Cần 2 mẫu MỚI liên tiếp vi phạm (PSU_TRIP_CONFIRM_N = 2, mỗi mẫu ~60 ms) mới latch trip; mẫu bình thường xen vào xoá bộ đếm; dữ liệu không tươi cũng xoá bộ đếm.",
-        "Hiện chỉ cụm 1 có bảng bit trip (cụm 2..4: ngưỡng được lưu nhưng không dùng).",
+        "Cả 4 cụm đều có bit trip riêng (TRIP1/3/5/7 MAX, TRIP10/12/14/16 MIN); cụm chưa có phần cứng không có dữ liệu tươi nên không bao giờ trip.",
         "Trip giữ nguyên đến khi nhận ClearTrip (xem sheet 'Trip code').",
     ]:
         r += 1
@@ -512,7 +505,7 @@ def build():
         ("bit7", "State (INFO của app)", "1 = app đã tự xác nhận (confirmed); không còn bị đếm lần thử"),
         ("bit6..0", "State", "boot_count: số lần khởi động chưa xác nhận (tối đa 3, từ lần 4 app bị loại và vào recovery); 127 = đã yêu cầu vào recovery"),
     ], r)
-    ws.cell(row=r, column=1, value="safe_state của cụm (81 81 byte 238, 241, 244, 247)").font = F_BOLD
+    ws.cell(row=r, column=1, value="safe_state của cụm (81 81 byte 260, 264, 268, 272)").font = F_BOLD
     r += 1
     r = table(["Giá trị", "Tên", "Ý nghĩa"], [
         (0, "BOOT", "Chưa armed, bỏ qua ALERT; giữ ~500 ms sau khi khởi động (3 đèn LED sáng)"),
@@ -533,46 +526,48 @@ def build():
 
     # ------------------------------------------------------------------ 8. Trip code
     ws = wb.create_sheet("Trip code")
-    title(ws, "Trip code (81 81 byte 228..237) – BẢNG TẠM THỜI chờ bảng chính thức",
-          "Chỉ cụm 1 có bảng bit. Trip latch đến khi ClearTrip. Sửa bảng: PSU_stm32h7/App/psu_trip.h.")
+    title(ws, "Trip code (81 81 byte 228..258) – 31 byte, TRIPn = byte 227+n",
+          "Khớp docs/PSU_Message_Spec_newTripCodeMonitor_v4.xlsx. Latch đến khi ClearTrip. Id nguyên nhân = (byte-228)*8+bit. Sửa bảng: PSU_stm32h7/App/psu_trip.h.")
     header(ws, 4, ["Tên", "Byte trong khung", "Bit", "Nguồn / điều kiện", "Trạng thái"], [10, 16, 8, 90, 30])
     ws.freeze_panes = "A5"
     r = 5
     trip = []
-    for n in range(3):
-        trip.append(("TRIP1", 228, n, f"I_OUT_ADC{n+1} vượt MAX (so sánh trên STM)"))
-    for n in range(3):
-        trip.append(("TRIP1", 228, 3 + n, f"TEMP_ADC{n+1} vượt MAX (so sánh trên STM)"))
-    for n in range(3):
-        trip.append(("TRIP2", 229, n, f"I_OUT_ADC{n+1} dưới MIN (so sánh trên STM)"))
-    for n in range(3):
-        trip.append(("TRIP2", 229, 3 + n, f"TEMP_ADC{n+1} dưới MIN (so sánh trên STM)"))
-    for n in range(3):
-        trip.append(("TRIP3", 230, n, f"INA{n+1} báo SHNTOL/POL (quá dòng / công suất)"))
-    for n in range(3):
-        trip.append(("TRIP3", 230, 3 + n, f"INA{n+1} báo SHNTUL (dưới ngưỡng shunt)"))
-    for n in range(3):
-        trip.append(("TRIP4", 231, n, f"INA{n+1} báo BUSOL (quá áp bus)"))
-    for n in range(3):
-        trip.append(("TRIP4", 231, 3 + n, f"INA{n+1} báo BUSUL (sụt áp bus)"))
-    for n in range(3):
-        trip.append(("TRIP5", 232, n, f"INA{n+1} báo TMPOL (quá nhiệt INA)"))
-    for n in range(4):
-        trip.append(("TRIP5", 232, 3 + n, f"Chân FT của DCM{n+1} báo lỗi"))
+    def dcm_bits(name, byte, lim, c, ft):
+        for n in range(3):
+            trip.append((name, byte, n, f"Cụm {c+1}: I_OUT_ADC{n+1} {'vượt MAX' if lim == 'MAX' else 'dưới MIN'} (so sánh trên STM)"))
+        for n in range(3):
+            trip.append((name, byte, 3 + n, f"Cụm {c+1}: TEMP_ADC{n+1} {'vượt MAX' if lim == 'MAX' else 'dưới MIN'} (so sánh trên STM)"))
+        if ft:
+            trip.append((name, byte, 6, f"Cụm {c+1}: chân FT của DCM báo lỗi (gộp các DCM của cụm)"))
+    for c in range(4):
+        dcm_bits(f"TRIP{2*c+1}", 228 + 2 * c, "MAX", c, True)
+    for c in range(4):
+        dcm_bits(f"TRIP{10+2*c}", 237 + 2 * c, "MIN", c, False)
+    ina = [(0, "TMPOL (quá nhiệt INA)"), (1, "SHNTOL (quá dòng shunt)"), (2, "SHNTUL (dưới ngưỡng shunt)"),
+           (3, "BUSOL (quá áp bus)"), (4, "BUSUL (sụt áp bus)")]
+    for i in range(4):
+        for bit, txt in ina:
+            trip.append((f"TRIP{19+i}", 246 + i, bit, f"INA{i+1} báo {txt}" + ("" if i < 3 else " (INA4 chưa gắn: luôn 0)")))
     trip += [
-        ("TRIP6", 233, 0, "Mất liên lạc I2C với INA (chỉ khi SAFE_TRIP_ON_BUS_LOSS=1; mặc định 0 = chỉ cảnh báo LED, không trip)"),
-        ("TRIP6", 233, 1, "Cắt do ALERT nhưng không xác nhận được nguyên nhân"),
-        ("TRIP6", 233, 3, "Cấu hình INA không hợp lệ"),
+        ("TRIP31", 258, 0, "Cấu hình INA không hợp lệ"),
+        ("TRIP31", 258, 1, "Không đọc được INA1 (đã gán bit, firmware chưa phát sinh)"),
+        ("TRIP31", 258, 2, "Không đọc được INA2 (đã gán bit, firmware chưa phát sinh)"),
+        ("TRIP31", 258, 3, "Không đọc được INA3 (đã gán bit, firmware chưa phát sinh)"),
+        ("TRIP31", 258, 4, "Không đọc được INA4 (đã gán bit, firmware chưa phát sinh)"),
+        ("TRIP31", 258, 5, "Mất liên lạc I2C với INA (chỉ trip khi SAFE_TRIP_ON_BUS_LOSS=1; mặc định 0 = chỉ cảnh báo LED)"),
+        ("TRIP31", 258, 6, "Cắt do ALERT nhưng không xác nhận được nguyên nhân"),
     ]
     for t in trip:
-        put(ws, r, [t[0], t[1], t[2], t[3], ST_TMP], status_col=5)
+        put(ws, r, [t[0], t[1], t[2], t[3], ST_OK], status_col=5)
         ws.cell(row=r, column=3).alignment = Alignment(horizontal="center", vertical="top")
         r += 1
-    for k, byte in zip(range(7, 11), range(234, 238)):
-        put(ws, r, [f"TRIP{k}", byte, "0..7", "Dự phòng", ST_RES], status_col=5)
+    for name, byte, txt in [("TRIP2/4/6/8", "229,231,233,235", "AMC/XDP MAX của cụm 1..4: chưa có phần cứng, = 00"),
+                            ("TRIP9", 236, "Supply MAX: = 00"), ("TRIP11/13/15/17", "238,240,242,244", "AMC/XDP MIN: = 00"),
+                            ("TRIP18", 245, "Supply MIN: = 00"), ("TRIP23..30", "250..257", "XDP1..4 (2 byte mỗi XDP): chưa có phần cứng, = 00")]:
+        put(ws, r, [name, byte, "0..7", txt, ST_RES], status_col=5)
         r += 1
     r += 1
-    put(ws, r, ["Ghi chú", "", "", "Các bit không liệt kê = 0. Các nguồn lỗi của bản đầy đủ (điện áp vào 300 V, XDP710, ADC, rail Supply...) chưa có bit. Bảng chính thức do người dùng quy định."])
+    put(ws, r, ["Ghi chú", "", "", "Không còn bit POL. Bit không liệt kê (gồm bit 7 của mọi byte DCM, bit 5..7 của TRIP19..22, bit 7 của TRIP31) = 0."])
     ws.merge_cells(start_row=r, start_column=4, end_row=r, end_column=5)
 
     # ------------------------------------------------------------------ 9. Vi du khung
