@@ -1,10 +1,9 @@
 #ifndef PSU_TOPOLOGY_H_
 #define PSU_TOPOLOGY_H_
 
-/* Kien truc he thong: 1 PSU = 1 STM32 quan ly 4 cum DCM (+ 1 cum Supply).
- * Moi cum co 3 DCM va MOT chan EN chung => 4 may trang thai safety doc lap.
- * Mach bring-up hien tai chi co chan EN cua cum 1 (cum 2..4 chua co phan cung). */
+/* NHANH INA4: mach test 4 DCM, MOI DCM CO MOT CHAN EN RIENG va MOT INA228 giam sat dau ra 24 V + dong ra + nhiet do INA.
+ * => 4 cum, moi cum = 1 DCM = 1 chan EN = 1 INA (INA i giam sat cum i). Khong co XDP, ADC, AMC, FT. */
 #define PSU_CLUSTERS            4u
-#define PSU_DCM_PER_CLUSTER     3u
+#define PSU_INA_COUNT           4u
 
 #endif /* PSU_TOPOLOGY_H_ */

@@ -3,6 +3,7 @@
 #include "psu_monitor.h"
 #include "psu_trip.h"
 
+static void put16(uint8_t *d, uint16_t v) { d[0] = (uint8_t)(v >> 8); d[1] = (uint8_t)v; }
 static void put24(uint8_t *d, uint32_t v)
 {
     d[0] = (uint8_t)(v >> 16); d[1] = (uint8_t)(v >> 8); d[2] = (uint8_t)v;
@@ -10,35 +11,37 @@ static void put24(uint8_t *d, uint32_t v)
 
 void PsuMon_Build(uint8_t *f, const psu_mon_t *m)
 {
-    Psu_FrameBegin(f, PSU_LEN_MONITOR, PSU_CMD_MONITOR);     /* cum 2..4, Supply, RTC, du phong = 0 */
+    Psu_FrameBegin(f, PSU_LEN_MONITOR, PSU_CMD_I4_MONITOR);     /* du phong = 0 */
 
-    /* Cum 1: DCM n -> I_OUT_ADC(n+1) o byte 5 + 6n, TEMP_ADC(n+1) o byte 8 + 6n; kenh khong tuoi gui 0 */
-    for (uint8_t n = 0; n < PSU_DCM_PER_CLUSTER; n++) {
-        if ((m->fresh_mask & (1u << n)) == 0u) continue;
-        put24(&f[PSU_MON_OFF_CLUSTER1 + 6u * n],      m->cur24[n]);
-        put24(&f[PSU_MON_OFF_CLUSTER1 + 6u * n + 3u], (uint32_t)(uint16_t)m->temp[n]);
+    for (uint8_t i = 0; i < PSU_INA_COUNT; i++) {
+        if ((m->fresh_mask & (1u << i)) == 0u) continue;        /* kenh khong tuoi gui 00 */
+        uint8_t *p = &f[PSU_MON_OFF_INA + PSU_MON_INA_STRIDE * i];
+        put24(&p[0], m->vbus24[i]);
+        put24(&p[3], m->cur24[i]);
+        put24(&p[6], (uint32_t)(uint16_t)m->temp[i]);
     }
 
+    f[PSU_MON_OFF_FLAGS] = (uint8_t)((m->fresh_mask & 0x0Fu) | ((m->cfg_ok_mask & 0x0Fu) << 4));
+    f[PSU_MON_OFF_PWR]   = (uint8_t)(m->pwr_bits & 0x0Fu);
+    for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
+        f[PSU_MON_OFF_STATE + c] = m->safe_state[c];
+        put16(&f[PSU_MON_OFF_TRIPCNT + 2u * c], m->trip_count[c]);
+        f[PSU_MON_OFF_CAUSE + c] = m->last_cause[c];
+    }
     if (m->trip != NULL) memcpy(&f[PSU_MON_OFF_TRIP], m->trip, PSU_TRIP_BYTES);
 
-    uint8_t *x = &f[PSU_MON_OFF_EXT];
-    x[0] = (uint8_t)((m->pwr_bits & 0x0Fu) | ((m->ft_bits & 0x0Fu) << 4));
-    for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
-        uint8_t *e = &x[1u + 4u * c];
-        e[0] = m->safe_state[c];
-        e[1] = (uint8_t)(m->trip_count[c] >> 8);
-        e[2] = (uint8_t)m->trip_count[c];
-        e[3] = m->last_cause[c];
-    }
-    x[17] = (uint8_t)m->slot;
-    x[18] = m->last_cmd;
-    x[19] = m->last_result;
-    x[20] = (uint8_t)(m->last_count >> 8);  x[21] = (uint8_t)m->last_count;
-    x[22] = (uint8_t)(m->rx_badcrc >> 8);   x[23] = (uint8_t)m->rx_badcrc;
-    x[24] = (uint8_t)(m->tx_skipped >> 8);  x[25] = (uint8_t)m->tx_skipped;
-    x[26] = (uint8_t)(m->uptime_s >> 24);   x[27] = (uint8_t)(m->uptime_s >> 16);
-    x[28] = (uint8_t)(m->uptime_s >> 8);    x[29] = (uint8_t)m->uptime_s;
-    x[30] = (uint8_t)PSU_PROTO_REV;
+    f[PSU_MON_OFF_SLOT]    = (uint8_t)m->slot;
+    f[PSU_MON_OFF_LASTCMD] = m->last_cmd;
+    f[PSU_MON_OFF_LASTRES] = m->last_result;
+    put16(&f[PSU_MON_OFF_CMDCNT], m->last_count);
+    put16(&f[PSU_MON_OFF_BADCRC], m->rx_badcrc);
+    put16(&f[PSU_MON_OFF_TXSKIP], m->tx_skipped);
+    f[PSU_MON_OFF_UPTIME + 0] = (uint8_t)(m->uptime_s >> 24);
+    f[PSU_MON_OFF_UPTIME + 1] = (uint8_t)(m->uptime_s >> 16);
+    f[PSU_MON_OFF_UPTIME + 2] = (uint8_t)(m->uptime_s >> 8);
+    f[PSU_MON_OFF_UPTIME + 3] = (uint8_t)m->uptime_s;
+    f[PSU_MON_OFF_REV]  = (uint8_t)PSU_I4_PROTO_REV;
+    f[PSU_MON_OFF_TYPE] = (uint8_t)PSU_TYPE_INA4;
 
     Psu_FrameSeal(f, PSU_LEN_MONITOR);
 }

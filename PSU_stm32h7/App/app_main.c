@@ -17,11 +17,12 @@ extern I2C_HandleTypeDef hi2c1;
 #define CFG_VERIFY_MS		250u
 #define CONFIRM_RETRY_MS	1000u   /* ghi confirm loi thi thu lai moi chung nay */
 
-/* INA1..3 = DCM1..3 cua cum 1. INA4 tren mach bo qua hoan toan. */
+/* INA i = DCM i = cum i (4 kenh). */
 static ina228_dev_t g_devs[INA228_CH_COUNT] = {
 		{.addr7 = INA228_ADDR_CH1, .alert_port = DCM_CUR_ALRT1_GPIO_Port, .alert_pin = DCM_CUR_ALRT1_Pin },
 		{.addr7 = INA228_ADDR_CH2, .alert_port = DCM_CUR_ALRT2_GPIO_Port, .alert_pin = DCM_CUR_ALRT2_Pin },
 		{.addr7 = INA228_ADDR_CH3, .alert_port = DCM_CUR_ALRT3_GPIO_Port, .alert_pin = DCM_CUR_ALRT3_Pin },
+		{.addr7 = INA228_ADDR_CH4, .alert_port = DCM_CUR_ALRT4_GPIO_Port, .alert_pin = DCM_CUR_ALRT4_Pin },
 };
 
 static struct {
@@ -50,7 +51,7 @@ static void load_ina_regs(bool reinit)
 }
 
 /* Nap thanh ghi moi + khoi tao lai (RESET) INA. Cum dang cap nguon (EN cao, ke ca ARMING) thi hoan: RESET INA
- * tat ALERT/nguong trong luc khoi tao va doi thang do. Nguong phan mem (psu_trip) da ap ngay khi ghi cau hinh. */
+ * tat ALERT/nguong trong luc khoi tao va doi thang do. Nhanh INA4 khong co nguong phan mem: moi nguong nam trong thanh ghi INA. */
 static void apply_pending_ina(void)
 {
 	if (g_app.ina_pending == 0u) return;
@@ -141,7 +142,6 @@ void App_Loop(void)
 	ina228_bus_tick(now);
 
 	if (every(&g_app.t_dcm, now, DCM_PERIOD_MS)) {
-		dcm_poll();
 		Comm_TxWatchdog(now);
 	}
 

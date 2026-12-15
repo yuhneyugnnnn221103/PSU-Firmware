@@ -85,9 +85,9 @@ typedef enum {
     FCODE_OVERVOLT  = 2,  /* BUSOL                 */
     FCODE_UNDERVOLT = 3,  /* BUSUL                 */
     FCODE_OVERTEMP  = 4,  /* TMPOL                 */
-    FCODE_DCM       = 5,  /* chan FT tu DCM        */
+    FCODE_DCM       = 5,  /* (khong dung o nhanh INA4) */
     FCODE_BUS       = 6,  /* mat lien lac I2C      */
-    FCODE_THRESHOLD = 7   /* STM tu so sanh nguong (psu_trip) vuot MAX/MIN */
+    FCODE_THRESHOLD = 7   /* (khong dung o nhanh INA4) */
 } fault_code_t;
 
 /* ==========================================================================
@@ -140,6 +140,5 @@ fault_code_t Safety_Code(uint8_t c);
 bool         Safety_PowerIsOn(uint8_t c);  /* trang thai LOGIC cua chan EN cum c */
 uint16_t     Safety_TripCount(uint8_t c);  /* TONG so lan trip tu luc reset (u16, tran quay vong, khong bi xoa) */
 uint8_t      Safety_LastCause(uint8_t c);  /* ma nguyen nhan (byte-228)*8+bit cua lan trip gan nhat; 0xFF = chua co */
-bool         Safety_FtActive(uint8_t c);   /* tuc thoi: co chan FT nao cua cum c dang active (khong phu thuoc state) */
 
 #endif /* SAFETY_H_ */

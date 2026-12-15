@@ -39,7 +39,7 @@ void PsuCfg_BuildDefault(uint8_t *blob)
 
 static void apply_thresholds(void)
 {
-    PsuTrip_SetThresholds(s_blob);          /* nguong cua 4 cum (khoi dau anh cau hinh) */
+    /* Nhanh INA4: khong co nguong phan mem; nguong nam trong thanh ghi INA (khoi INA cua anh cau hinh) */
 }
 
 void PsuCfg_Load(void)

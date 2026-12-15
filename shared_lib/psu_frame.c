@@ -9,6 +9,10 @@ uint16_t Psu_RxFrameLen(uint16_t cmd)
     case PSU_CMD_MON_REQ:     return PSU_LEN_MON_REQ;
     case PSU_CMD_CFG_QUERY:   return PSU_LEN_CFG_QUERY;
     case PSU_CMD_CFG_WRITE:   return PSU_LEN_CFG_WRITE;
+    case PSU_CMD_I4_CONTROL:  return PSU_LEN_CONTROL;
+    case PSU_CMD_I4_MON_REQ:  return PSU_LEN_MON_REQ;
+    case PSU_CMD_I4_CFG_QUERY: return PSU_LEN_CFG_QUERY;
+    case PSU_CMD_I4_CFG_WRITE: return PSU_LEN_CFG_WRITE;
     case PSU_CMD_FW_BEGIN:    return PSU_LEN_FW_BEGIN;
     case PSU_CMD_FW_DATA:     return PSU_LEN_FW_DATA;
     case PSU_CMD_FW_END:

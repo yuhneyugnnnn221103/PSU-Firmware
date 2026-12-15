@@ -1,5 +1,8 @@
 # Giao thức PSU – phía firmware (APSU, phần cứng bring-up: 3 INA228 giám sát cụm 1)
 
+> **Nhánh `claude/ina4-variant`:** firmware nhánh này dùng loại bản tin INA4 (CMD khác, 4 DCM + 4 INA), xem `docs/PSU_INA4_PROTOCOL.md`. Tài liệu dưới đây mô tả loại chính.
+
+
 Nguồn chuẩn của khung và trường: `psu_messages.md` (ACTL Tool). Tài liệu này ghi **cách firmware hiện thực**
 và các **mở rộng / khác biệt** so với file đó. Code: `shared_lib/psu_frame.[ch]`, `shared_lib/ota_proto.h`,
 `PSU_stm32h7/App/{comm,psu_cfg,psu_trip,psu_monitor}.[ch]`, `stm32h725_ota/Boot/boot_recovery.c`.

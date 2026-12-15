@@ -1,5 +1,8 @@
 # Hướng dẫn phần mềm PC: bản tin giám sát 81 81 mới (PROTO_REV 2)
 
+> **Nhánh `claude/ina4-variant`:** hướng dẫn cho loại INA4 nằm ở `docs/PSU_INA4_PROTOCOL.md` (mục 6). File này chỉ áp dụng cho loại chính.
+
+
 Nguồn chuẩn: `docs/PSU_Message_Spec_newTripCodeMonitor_v4.xlsx`, `docs/PSU_PROTOCOL.md`. Byte đếm từ 0 (AB = byte 0), số nhiều byte là big-endian.
 Khung `81 81` vẫn 310 byte, CRC16 vẫn tính từ byte 4 đến byte 305. Chỉ thay đổi nội dung từ byte 228.
 

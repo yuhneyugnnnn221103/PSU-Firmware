@@ -49,20 +49,20 @@ int main(void)
 
     printf("## PC -> PSU\n\n");
 
-    Psu_FrameBegin(f, PSU_LEN_MON_REQ, PSU_CMD_MON_REQ); Psu_FrameSeal(f, PSU_LEN_MON_REQ);
-    show("02 02 Hoi giam sat", "`[5..8]` du phong = 00.", f, PSU_LEN_MON_REQ);
+    Psu_FrameBegin(f, PSU_LEN_MON_REQ, PSU_CMD_I4_MON_REQ); Psu_FrameSeal(f, PSU_LEN_MON_REQ);
+    show("02 12 Hoi giam sat (I4)", "`[5..8]` du phong = 00.", f, PSU_LEN_MON_REQ);
 
-    Psu_FrameBegin(f, PSU_LEN_CFG_QUERY, PSU_CMD_CFG_QUERY); Psu_FrameSeal(f, PSU_LEN_CFG_QUERY);
-    show("03 03 Hoi cau hinh", "`[5..8]` du phong = 00.", f, PSU_LEN_CFG_QUERY);
+    Psu_FrameBegin(f, PSU_LEN_CFG_QUERY, PSU_CMD_I4_CFG_QUERY); Psu_FrameSeal(f, PSU_LEN_CFG_QUERY);
+    show("03 13 Hoi cau hinh (I4)", "`[5..8]` du phong = 00.", f, PSU_LEN_CFG_QUERY);
 
-    Psu_FrameBegin(f, PSU_LEN_CONTROL, PSU_CMD_CONTROL); f[5] = 0x01; f[6] = 0x00; Psu_FrameSeal(f, PSU_LEN_CONTROL);
-    show("01 01 Bat cum 1", "`[5]` Mask (bit0 = cum 1), `[6]` ClearTrip = 00. Khong co ACK.", f, PSU_LEN_CONTROL);
+    Psu_FrameBegin(f, PSU_LEN_CONTROL, PSU_CMD_I4_CONTROL); f[5] = 0x01; f[6] = 0x00; Psu_FrameSeal(f, PSU_LEN_CONTROL);
+    show("01 11 Bat cum 1", "`[5]` Mask (bit0 = cum 1, ... bit3 = cum 4), `[6]` ClearTrip = 00. Khong co ACK.", f, PSU_LEN_CONTROL);
 
-    Psu_FrameBegin(f, PSU_LEN_CONTROL, PSU_CMD_CONTROL); f[5] = 0x00; f[6] = 0x00; Psu_FrameSeal(f, PSU_LEN_CONTROL);
-    show("01 01 Tat moi cum", "Mask = 00.", f, PSU_LEN_CONTROL);
+    Psu_FrameBegin(f, PSU_LEN_CONTROL, PSU_CMD_I4_CONTROL); f[5] = 0x00; f[6] = 0x00; Psu_FrameSeal(f, PSU_LEN_CONTROL);
+    show("01 11 Tat moi cum", "Mask = 00.", f, PSU_LEN_CONTROL);
 
-    Psu_FrameBegin(f, PSU_LEN_CONTROL, PSU_CMD_CONTROL); f[5] = 0x00; f[6] = 0x01; Psu_FrameSeal(f, PSU_LEN_CONTROL);
-    show("01 01 ClearTrip", "`[6]` = 01: xoa trip code, moi cum TRIPPED ve OFF (toan PSU).", f, PSU_LEN_CONTROL);
+    Psu_FrameBegin(f, PSU_LEN_CONTROL, PSU_CMD_I4_CONTROL); f[5] = 0x00; f[6] = 0x01; Psu_FrameSeal(f, PSU_LEN_CONTROL);
+    show("01 11 ClearTrip", "`[6]` = 01: xoa trip code, moi cum TRIPPED ve OFF (toan PSU).", f, PSU_LEN_CONTROL);
 
     ctrl(f, PSU_CMD_FW_INFO);       show("95 95 INFO", "Chay o app va recovery.", f, PSU_LEN_FW_CTRL);
     ctrl(f, PSU_CMD_FW_ENTER_REC);  show("98 98 ENTER_REC", "App: ghi co, ACK, reset sau ~50 ms (chi khi moi cum OFF).", f, PSU_LEN_FW_CTRL);
@@ -121,16 +121,34 @@ int main(void)
     psu_mon_t m; memset(&m, 0, sizeof m);
     uint8_t trip[PSU_TRIP_BYTES] = {0};
     m.trip = trip;
-    m.safe_state[0] = 1; m.safe_state[1] = 1; m.safe_state[2] = 1; m.safe_state[3] = 1;   /* OFF */
     m.slot = 'A';
-    m.cur24[0] = 0x00123456u; m.temp[0] = 0x0A00; m.fresh_mask = 0x01;
+    for (int c = 0; c < 4; c++) { m.safe_state[c] = 3; m.last_cause[c] = 0xFF; }          /* ON */
+    m.pwr_bits = 0x0F; m.fresh_mask = 0x0F; m.cfg_ok_mask = 0x0F;
+    for (int i = 0; i < 4; i++) {
+        m.vbus24[i] = 0x1E0000u;      /* 24 V = 122880 LSB (195.3125 uV) = 0x1E000, dat o bit 23..4 -> 0x1E0000 */
+        m.cur24[i]  = 0x3E8000u + 0x10000u * i;   /* 20 A = 256000 LSB (78.125 uA) = 0x3E800 -> 0x3E8000 */
+        m.temp[i]   = (int16_t)(0x0A00 + i);
+    }
     m.last_cmd = 0x01; m.last_result = PSU_RES_OK; m.last_count = 1;
-    for (int c = 0; c < 4; c++) m.last_cause[c] = 0xFF;
     m.uptime_s = 60;
     PsuMon_Build(f, &m);
-    show("81 81 Giam sat (vi du: cum 1 OFF, DCM1 co du lieu, chua co loi)",
-         "Byte 5..7 = I_OUT_ADC1 (00123456), 8..10 = TEMP_ADC1 (000A00). Byte 228..258 = TRIP1..31. "
-         "Vung mo rong tu byte 259 (xem PSU_PROTOCOL.md muc 3). Truong khong co du lieu = 00.", f, PSU_LEN_MONITOR);
+    show("81 12 Giam sat (vi du: 4 cum ON, ca 4 INA co du lieu, chua co loi)",
+         "Moi INA 9 byte tu byte 5: VBUS(3), CURRENT(3), DIETEMP(3, 00 hi lo). Byte 41 = fresh|cfg_ok, 42 = PWR_EN, 43..46 = safe_state, "
+         "47..54 = trip_count, 55..58 = nguyen nhan, 59..63 = 5 trip byte, 64 = slot, 77 = phien ban, 78 = ma loai (02 = INA4). "
+         "Xem docs/PSU_INA4_PROTOCOL.md.", f, PSU_LEN_MONITOR);
+
+    memset(&m, 0, sizeof m); m.trip = trip; m.slot = 'A';
+    trip[1] = PSU_TRIP_INA_SHNTOL;
+    m.safe_state[0] = 3; m.safe_state[1] = 4; m.safe_state[2] = 1; m.safe_state[3] = 1;
+    m.pwr_bits = 0x01; m.fresh_mask = 0x03; m.cfg_ok_mask = 0x0F;
+    m.vbus24[0] = 0x1E0000u; m.cur24[0] = 0x3E8000u; m.temp[0] = 0x0A00;
+    m.vbus24[1] = 0x000000u; m.cur24[1] = 0x7D0000u; m.temp[1] = 0x0A10;   /* 40 A, dau ra da cat -> ~0 V */
+    m.trip_count[1] = 1; m.last_cause[0] = 0xFF; m.last_cause[1] = 9; m.last_cause[2] = 0xFF; m.last_cause[3] = 0xFF;
+    m.uptime_s = 120;
+    PsuMon_Build(f, &m);
+    show("81 12 Giam sat (vi du: cum 2 TRIPPED do INA2 qua dong)",
+         "Byte 44 = 04 (cum 2 TRIPPED), 48..49 = 0001 (trip_count), 56 = 09 (nguyen nhan = byte 1 x 8 + bit 1 = INA2 SHNTOL), "
+         "trip byte 60 = 02 (INA2: bit1 SHNTOL). Cum 1 van ON.", f, PSU_LEN_MONITOR);
 
     return 0;
 }

@@ -37,6 +37,16 @@
 #define PSU_CMD_CFG_WRITE    0x0404u   /* PC -> PSU : ghi cau hinh (khong ACK)   */
 #define PSU_CMD_MONITOR      0x8181u   /* PSU -> PC : giam sat                   */
 #define PSU_CMD_CFG_REPLY    0x8282u   /* PSU -> PC : tra loi cau hinh           */
+
+/* ---- Loai ban tin "INA4" (mach 4 DCM + 4 INA, 4 chan EN rieng; nhanh claude/ina4-variant, xem docs/PSU_INA4_PROTOCOL.md).
+ * Cung khung, CRC, do dai nhu loai chinh nhung CMD khac nhau, firmware INA4 CHI hieu cac CMD nay (khong hieu 01 01 ... 82 82). */
+#define PSU_CMD_I4_CONTROL   0x0111u   /* PC -> PSU : bat/tat 4 cum, clear trip   */
+#define PSU_CMD_I4_MON_REQ   0x0212u   /* PC -> PSU : hoi giam sat                */
+#define PSU_CMD_I4_CFG_QUERY 0x0313u   /* PC -> PSU : hoi cau hinh                */
+#define PSU_CMD_I4_CFG_WRITE 0x0414u   /* PC -> PSU : ghi cau hinh (khong ACK)    */
+#define PSU_CMD_I4_MONITOR   0x8112u   /* PSU -> PC : giam sat (310 byte)         */
+#define PSU_CMD_I4_CFG_REPLY 0x8213u   /* PSU -> PC : tra loi cau hinh (915 byte) */
+
 #define PSU_CMD_FW_BEGIN     0x9090u
 #define PSU_CMD_FW_DATA      0x9191u
 #define PSU_CMD_FW_END       0x9292u

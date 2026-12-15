@@ -42,7 +42,6 @@ static psu_rx_t  s_rx[COMM_PORT_COUNT];
 static uint16_t  s_tail[COMM_PORT_COUNT];
 static uint32_t  s_rx_byte_ms[COMM_PORT_COUNT];
 
-static volatile uint8_t s_dcm_fault;
 static uint32_t s_last_rx_ms;
 
 static struct {
@@ -77,28 +76,6 @@ static comm_port_t s_port[COMM_PORT_COUNT] = {
     [COMM_PORT_RS422_2] = { &huart1, RS422_DE2_GPIO_Port, RS422_DE2_Pin, true,  false, false, 0, 0 },
     [COMM_PORT_FT232  ] = { &huart4, NULL, 0, false, COMM_FT232_CHECK_RTS, false, 0, 0 },
 };
-
-/* ==========================================================================
- * DOC CHAN LOI FT TU DCM
- * Binh thuong pull-up = 1, co loi = 0 -> dao lai de bit 1 nghia la CO LOI.
- * ========================================================================== */
-void dcm_poll(void)                      /* goi moi 10 ms */
-{
-    static uint8_t hist[3];
-    static uint8_t idx;
-    uint8_t raw = 0;
-
-    if (HAL_GPIO_ReadPin(FT_SEC1_GPIO_Port, FT_SEC1_Pin) == GPIO_PIN_RESET) raw |= 0x1u;
-    if (HAL_GPIO_ReadPin(FT_SEC2_GPIO_Port, FT_SEC2_Pin) == GPIO_PIN_RESET) raw |= 0x2u;
-    if (HAL_GPIO_ReadPin(FT_SEC3_GPIO_Port, FT_SEC3_Pin) == GPIO_PIN_RESET) raw |= 0x4u;
-    if (HAL_GPIO_ReadPin(FT_SEC4_GPIO_Port, FT_SEC4_Pin) == GPIO_PIN_RESET) raw |= 0x8u;
-
-    hist[idx] = raw;
-    idx = (uint8_t)((idx + 1u) % 3u);
-
-    /* bo phieu da so tren tung bit */
-    s_dcm_fault = (uint8_t)((hist[0] & hist[1]) | (hist[1] & hist[2]) | (hist[0] & hist[2]));
-}
 
 /* ==========================================================================
  * PHAT (DMA). Moi cong co buffer phat rieng; cong ban -> bo qua (PC hoi lai).
@@ -216,20 +193,21 @@ static bool send_monitor(uint8_t port)
     psu_mon_t m;
     memset(&m, 0, sizeof(m));
 
-    /* INA1..3 = DCM1..3 cua cum 1: dong (thanh ghi CURRENT tho) va nhiet do (DIETEMP tho) */
-    for (uint8_t i = 0; i < INA228_CH_COUNT && i < PSU_DCM_PER_CLUSTER; i++) {
+    /* INA i = DCM i = cum i: dien ap dau ra (VBUS), dong ra (CURRENT), nhiet do INA (DIETEMP), deu thanh ghi tho */
+    for (uint8_t i = 0; i < INA228_CH_COUNT && i < PSU_INA_COUNT; i++) {
         const ina228_dev_t *d = ina228_get_dev(i);
         if (d == NULL) continue;
-        m.cur24[i] = d->raw.current_reg24;
-        m.temp[i]  = d->raw.dietemp_raw;
+        m.vbus24[i] = d->raw.vbus_reg24;
+        m.cur24[i]  = d->raw.current_reg24;
+        m.temp[i]   = d->raw.dietemp_raw;
         if (ina228_is_fresh(d, now)) m.fresh_mask |= (uint8_t)(1u << i);
+        if (d->cfg_ok)               m.cfg_ok_mask |= (uint8_t)(1u << i);
     }
     for (uint8_t c = 0; c < PSU_CLUSTERS; c++) {
-        m.safe_state[c]  = (uint8_t)Safety_State(c);
-        m.trip_count[c]  = Safety_TripCount(c);
-        m.last_cause[c]  = Safety_LastCause(c);
+        m.safe_state[c] = (uint8_t)Safety_State(c);
+        m.trip_count[c] = Safety_TripCount(c);
+        m.last_cause[c] = Safety_LastCause(c);
         if (Safety_PowerIsOn(c)) m.pwr_bits |= (uint8_t)(1u << c);
-        if (Safety_FtActive(c))  m.ft_bits  |= (uint8_t)(1u << c);
     }
     m.slot        = FwUpdate_RunningSlot();
     m.trip        = PsuTrip_Bytes();
@@ -261,7 +239,7 @@ static bool send_cfg_reply(uint8_t port)
     uint8_t *f = tx_acquire(port);
     if (f == NULL) return false;
 
-    Psu_FrameBegin(f, PSU_LEN_CFG_REPLY, PSU_CMD_CFG_REPLY);      /* Mask (byte 5..6) khong dung = 0 */
+    Psu_FrameBegin(f, PSU_LEN_CFG_REPLY, PSU_CMD_I4_CFG_REPLY);      /* Mask (byte 5..6) khong dung = 0 */
     memcpy(&f[7], PsuCfg_Blob(), PSU_CFG_LEN);
     Psu_FrameSeal(f, PSU_LEN_CFG_REPLY);
     return tx_start(port, PSU_LEN_CFG_REPLY);
@@ -276,19 +254,19 @@ static void rx_exec(uint8_t p, const uint8_t *f)
 
     switch (Psu_Cmd(f)) {
 
-    case PSU_CMD_CONTROL:           /* khong ACK; ket qua o ban tin giam sat (+17..+20 vung du phong) */
+    case PSU_CMD_I4_CONTROL:        /* khong ACK; ket qua o ban tin giam sat (byte 65..68) */
         record_cmd(0x01u, Safety_Control(f[5], f[6] == 0x01u) ? PSU_RES_OK : PSU_RES_REFUSED);
         break;
 
-    case PSU_CMD_MON_REQ:
+    case PSU_CMD_I4_MON_REQ:
         (void)send_monitor(p);
         break;
 
-    case PSU_CMD_CFG_QUERY:
+    case PSU_CMD_I4_CFG_QUERY:
         (void)send_cfg_reply(p);
         break;
 
-    case PSU_CMD_CFG_WRITE:         /* khong ACK; PC doc lai de kiem tra */
+    case PSU_CMD_I4_CFG_WRITE:       /* khong ACK; PC doc lai de kiem tra */
         /* Ghi duoc moi luc, ke ca khi cum dang bat. Nguong phan mem ap ngay; thanh ghi INA cua cum dang cap
          * nguon duoc nap sau, khi cum ve OFF (xem app_main.c). Hoan neu can xoa sector ma con cum cap nguon.
          * Mask (byte 5..6) bo qua: luon ghi de toan bo. */
@@ -440,8 +418,6 @@ void Comm_Init(void)
         }
     }
 }
-
-uint8_t Comm_DcmFault(void) { return s_dcm_fault; }
 
 bool Comm_PcLinkAlive(uint32_t now_ms)
 {

@@ -10,29 +10,27 @@
 #include <led.h>
 #include <safety.h>
 #include <psu_trip.h>
+#include "psu_board.h"
 #include <string.h>
 #include <stddef.h>
 #include "main.h"
 
 /* ==========================================================================
- * PHAN CUNG TUNG CUM
+ * PHAN CUNG TUNG CUM (nhanh INA4)
  * Cum chua co chan EN (port == NULL) van co may trang thai nhung luon OFF.
  * ========================================================================== */
 typedef struct {
     GPIO_TypeDef *port;       /* chan EN cua cum; NULL = chua co phan cung */
     uint16_t      pin;
     uint8_t       ina_mask;   /* bit i = INA thu i giam sat DCM cua cum nay  */
-    uint8_t       ft_mask;    /* bit n = chan FT thu n cua DCM thuoc cum nay */
 } cluster_hw_t;
 
+/* Moi cum = 1 DCM = 1 chan EN rieng + 1 INA (INA i giam sat cum i). Chan EN: xem psu_board.h. */
 static const cluster_hw_t k_hw[PSU_CLUSTERS] = {
-    /* Cum 1 (mach bring-up): PWR_EN dieu khien 4 DCM; INA1..3 giam sat DCM1..3 (INA4 bo qua);
-     * 4 chan FT deu thuoc cum nay. */
-    [0] = { PWR_EN_CTRL_GPIO_Port, PWR_EN_CTRL_Pin, 0x07u, 0x0Fu },
-    /* Cum 2..4: chua co phan cung -> dien vao day khi co chan EN va INA */
-    [1] = { NULL, 0u, 0u, 0u },
-    [2] = { NULL, 0u, 0u, 0u },
-    [3] = { NULL, 0u, 0u, 0u },
+    [0] = { PWR_EN1_GPIO_Port, PWR_EN1_Pin, 0x01u },
+    [1] = { PWR_EN2_GPIO_Port, PWR_EN2_Pin, 0x02u },
+    [2] = { PWR_EN3_GPIO_Port, PWR_EN3_Pin, 0x04u },
+    [3] = { PWR_EN4_GPIO_Port, PWR_EN4_Pin, 0x08u },
 };
 
 /* ==========================================================================
@@ -146,7 +144,7 @@ static uint16_t active_mask(uint8_t c)
     return m;
 }
 
-/* Dua co tich luy cua INA thanh bit trip code (TRIP19..22 = INA1..4, khong con POL).
+/* Dua co tich luy cua INA thanh bit trip code (trip byte i = INA i, khong con POL).
  * include_under: tinh ca co "duoi" (SHNTUL, BUSUL). Sau khi da cat nguon, dong/ap ve 0 co the tu
  * sinh co duoi -> khi TRIPPED chi tin co "qua" (khong phai he qua cua viec cat nguon). */
 static void latch_hw_bits(const uint16_t chf[INA228_CH_COUNT], bool include_under)
@@ -164,12 +162,10 @@ static void latch_hw_bits(const uint16_t chf[INA228_CH_COUNT], bool include_unde
     }
 }
 
-/* Ma nguyen nhan dau tien (id nho nhat) trong cac byte lien quan toi cum c. */
+/* Ma nguyen nhan dau tien (id nho nhat) trong cac byte lien quan toi cum c (INA cua cum + byte he thong). */
 static uint8_t cluster_cause(uint8_t c)
 {
-    uint8_t idx[12], n = 0u;
-    idx[n++] = PSU_TRIP_B_MAX(c);
-    idx[n++] = PSU_TRIP_B_MIN(c);
+    uint8_t idx[INA228_CH_COUNT + 1u], n = 0u;
     for (uint8_t i = 0; i < INA228_CH_COUNT; i++) {
         if (k_hw[c].ina_mask & (1u << i)) idx[n++] = PSU_TRIP_B_INA(i);
     }
@@ -179,18 +175,13 @@ static uint8_t cluster_cause(uint8_t c)
 
 /* Trip den tu duong nhanh (ISR) chua biet ma loi. Sau SAFE_SETTLE_MS thi vet
  * lai tu diag da duoc ina228_alert_process() cap nhat. */
-static void resolve_trip_code(uint8_t c, uint32_t now, uint16_t any_fault, bool dcm_fault)
+static void resolve_trip_code(uint8_t c, uint32_t now, uint16_t any_fault)
 {
     if (cl[c].code != FCODE_NONE) return;
     if ((uint32_t)(now - cl[c].t_trip) < SAFE_SETTLE_MS) return;
 
     if (any_fault != 0u) {
         cl[c].code = classify(any_fault);
-    } else if (dcm_fault) {
-        cl[c].code = FCODE_DCM;
-    } else if ((PsuTrip_Bytes()[PSU_TRIP_B_MAX(c)] & ~PSU_TRIP_BIT_FT & 0xFFu) != 0u ||
-               PsuTrip_Bytes()[PSU_TRIP_B_MIN(c)] != 0u) {
-        cl[c].code = FCODE_THRESHOLD;
     } else {
         /* Chan ALERT da kich nhung I2C khong xac nhan duoc bit nao */
         cl[c].code = FCODE_BUS;
@@ -268,27 +259,16 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
     uint8_t  n_ina     = 0u;
     uint16_t mact      = active_mask(c);
     uint16_t chf[INA228_CH_COUNT];
-    psu_trip_in_t ti;
 
     memset(chf, 0, sizeof(chf));
-    memset(&ti, 0, sizeof(ti));
 
     /* --- Gom trang thai cac INA cua cum --- */
-    uint8_t dcm_idx = 0u;
     for (uint8_t i = 0; i < INA228_CH_COUNT; i++) {
         if ((hw->ina_mask & (1u << i)) == 0u) continue;
         n_ina++;
 
         ina228_dev_t *d = ina228_get_dev(i);
-        if (d == NULL) { stale_ch |= (uint8_t)(1u << i); dcm_idx++; continue; }
-
-        if (dcm_idx < PSU_DCM_PER_CLUSTER) {
-            ti.cur24[dcm_idx]  = d->raw.current_reg24;
-            ti.temp[dcm_idx]   = d->raw.dietemp_raw;
-            ti.stamp[dcm_idx]  = d->meas.timestamp_ms;
-            ti.fresh[dcm_idx]  = ina228_is_fresh(d, now);
-        }
-        dcm_idx++;
+        if (d == NULL) { stale_ch |= (uint8_t)(1u << i); continue; }
 
         uint16_t f = (uint16_t)(d->diag_sticky & mact);
         chf[i] = f;
@@ -302,26 +282,11 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
         }
     }
 
-    /* Chan FT cua DCM la push-pull TICH CUC ca khi co loi LAN khi EN muc
-     * thap (theo datasheet DCM4623). Nhung KHAC voi BUSUL (can doi het
-     * 16-300 ms de dien ap on dinh moi dang tin), FT NHA CHI ~200 us sau
-     * khi EN len muc cao - nhanh hon nhieu so voi chu ky main loop
-     * (~1 ms). Vi vay ngay tu tick DAU TIEN trong SAFE_ARMING, FT DA la
-     * tin hieu dang tin: neu no van active luc do, day KHONG PHAI la
-     * qua trinh khoi dong binh thuong nua ma la loi that. Chi mask khi
-     * dang SAFE_BOOT/OFF, luc EN CHU DONG o muc thap nen FT active la
-     * dung theo thiet ke, khong phai loi. */
-    const uint8_t dcm_raw = (uint8_t)(Comm_DcmFault() & hw->ft_mask);
-    const bool dcm_fault = (dcm_raw != 0u) && (k->state == SAFE_ON || k->state == SAFE_ARMING);
     const bool bus_lost  = (n_ina != 0u) && (alive_ch == 0u);
 
-    /* --- Trip code: so sanh nguong (chi khi SAFE_ON) + co phan cung. Bang bit hien chi gan cho cum 1. --- */
-    const bool sw_trip = PsuTrip_Evaluate(c, k->state == SAFE_ON, &ti);
-    if (c == 0u) {        /* INA1..4 chi thuoc cum 1 tren mach bring-up (chf = 0 voi cum khac) */
-        if (k->state == SAFE_ON)           latch_hw_bits(chf, true);
-        else if (k->state == SAFE_TRIPPED) latch_hw_bits(chf, false);
-    }
-    if (dcm_fault) (void)PsuTrip_Set(PSU_TRIP_B_MAX(c), PSU_TRIP_BIT_FT);
+    /* --- Trip code: bit tu co tich luy cua INA (nguong nam trong IC). Chi bit cua INA thuoc cum nay co gia tri. --- */
+    if (k->state == SAFE_ON)           latch_hw_bits(chf, true);
+    else if (k->state == SAFE_TRIPPED) latch_hw_bits(chf, false);
 
     /* --- Duong nhanh tu ISR: chuyen trang thai o day, khong o ISR --- */
     if (k->fast_trip) {
@@ -366,23 +331,9 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
             break;
         }
 
-        /* Loi that trong luc dang len nguon (vd ngan mach ngay khi vua
-         * bat) duoc FT bao lai gan nhu tuc thi (~200 us) - cat ngay,
-         * khong doi het SAFE_ARM_MS. dcm_fault o day da duoc tin cay tu
-         * dau ARMING (xem giai thich o tren). */
-        if (dcm_fault) {
-            pwr_write(c, false);
-            k->code   = FCODE_DCM;
-            k->t_trip = now;
-            count_trip(c);
-            goto_state(c, SAFE_TRIPPED, now);
-            break;
-        }
-
-        /* Khong the dung FT de xac nhan dien ap ra da on dinh (FT nha
-         * qua som, ~200 us, trong khi dien ap can toi 16-300 ms theo
-         * datasheet DCM). Chi con cach dung TIMER thuan tuy, dat du dai
-         * de trum het bien tren cua khoang do (xem SAFE_ARM_MS). */
+        /* Dien ap ra can toi 16-300 ms de on dinh theo datasheet DCM: chi dung TIMER thuan tuy, dat du dai
+         * de trum het bien tren cua khoang do (xem SAFE_ARM_MS). Loi that luc dang len nguon (vd ngan mach)
+         * da duoc ALERT cua INA cat ngay qua Safety_FastTrip. */
         if ((uint32_t)(now - k->t_state) >= SAFE_ARM_MS) {
             sticky_clear_mask(hw->ina_mask);   /* vut co sinh ra trong inrush */
             goto_state(c, SAFE_ON, now);
@@ -396,15 +347,13 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
             break;
         }
 
-        if (any_fault != 0u || dcm_fault || sw_trip
+        if (any_fault != 0u
 #if SAFE_TRIP_ON_BUS_LOSS
             || bus_lost
 #endif
            ) {
             pwr_write(c, false);
-            if (dcm_fault)      k->code = FCODE_DCM;
-            else if (any_fault) k->code = classify(any_fault);
-            else if (sw_trip)   k->code = FCODE_THRESHOLD;
+            if (any_fault) k->code = classify(any_fault);
             else {
                 k->code = FCODE_BUS;
                 (void)PsuTrip_Set(PSU_TRIP_B_SYS, PSU_TRIP_SYS_BUS);
@@ -419,7 +368,7 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
         pwr_write(c, false);             /* ghi lai moi vong, phong glitch */
 
         /* Giu TRIPPED cho den khi PC gui ClearTrip. Khong co trang thai khoa. */
-        resolve_trip_code(c, now, any_fault, dcm_fault);
+        resolve_trip_code(c, now, any_fault);
         if (k->code != FCODE_NONE && k->last_cause == PSU_TRIP_CAUSE_NONE) k->last_cause = cluster_cause(c);
         break;
 
@@ -433,7 +382,7 @@ static void cluster_task(uint8_t c, uint32_t now, bool pc_link)
     if (pc_link)                               flags |= LED_F_PC_LINK;
     if (stale_ch != 0u)                        flags |= LED_F_CH_STALE;
     if (bus_lost)                              flags |= LED_F_BUS_LOST;
-    if (cfgbad_ch != 0u || dcm_fault ||
+    if (cfgbad_ch != 0u ||
         (any_fault != 0u && k->state != SAFE_TRIPPED))
                                                flags |= LED_F_WARN;
     k->led_flags = flags;
@@ -560,4 +509,3 @@ fault_code_t Safety_Code(uint8_t c)     { return (c < PSU_CLUSTERS) ? cl[c].code
 bool         Safety_PowerIsOn(uint8_t c){ return (c < PSU_CLUSTERS) && cl[c].pwr_on; }
 uint16_t     Safety_TripCount(uint8_t c){ return (c < PSU_CLUSTERS) ? cl[c].trip_count : 0u; }
 uint8_t      Safety_LastCause(uint8_t c){ return (c < PSU_CLUSTERS) ? cl[c].last_cause : PSU_TRIP_CAUSE_NONE; }
-bool         Safety_FtActive(uint8_t c) { return (c < PSU_CLUSTERS) && (Comm_DcmFault() & k_hw[c].ft_mask) != 0u; }

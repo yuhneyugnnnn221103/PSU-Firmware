@@ -9,8 +9,9 @@
  * TRUYEN THONG UART - khung va lenh: shared_lib/psu_frame.h, docs/PSU_PROTOCOL.md
  *
  * Firmware KHONG tu phat: chi tra loi khi nhan lenh hop le (dung CRC, dung dia chi PSU_ADDR).
- *   02 02 hoi giam sat -> 81 81         03 03 hoi cau hinh -> 82 82
- *   01 01 dieu khien, 04 04 ghi cau hinh: khong ACK         90..97: nap code, co ACK 94 94
+ * NHANH INA4 (CMD loai moi, xem psu_frame.h):
+ *   02 12 hoi giam sat -> 81 12         03 13 hoi cau hinh -> 82 13
+ *   01 11 dieu khien, 04 14 ghi cau hinh: khong ACK         90..97: nap code, co ACK 94 94
  * 3 cong: tra loi tren CHINH cong da nhan lenh (cong con lai la du phong).
  * ========================================================================== */
 
@@ -37,12 +38,6 @@ void Comm_RxPoll(void);
 
 /** Goi dinh ky (~10 ms): huy lan phat bi ket qua han. */
 void Comm_TxWatchdog(uint32_t now_ms);
-
-/** Doc 4 chan FT cua DCM (goi moi 10 ms), bo phieu 2/3. */
-void dcm_poll(void);
-
-/** Anh chup loi FT tu DCM (bit i = cum i CO LOI). */
-uint8_t Comm_DcmFault(void);
 
 /** Con nhan duoc khung hop le tu PC trong 3 s gan nhat khong? */
 bool Comm_PcLinkAlive(uint32_t now_ms);
