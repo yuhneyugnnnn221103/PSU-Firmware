@@ -11,7 +11,7 @@ static void put24(uint8_t *d, uint32_t v)
 
 void PsuMon_Build(uint8_t *f, const psu_mon_t *m)
 {
-    Psu_FrameBegin(f, PSU_LEN_MONITOR, PSU_CMD_I4_MONITOR);     /* du phong = 0 */
+    Psu_FrameBegin(f, PSU_LEN_MONITOR, PSU_CMD_MONITOR);     /* du phong = 0 */
 
     for (uint8_t i = 0; i < PSU_INA_COUNT; i++) {
         if ((m->fresh_mask & (1u << i)) == 0u) continue;        /* kenh khong tuoi gui 00 */

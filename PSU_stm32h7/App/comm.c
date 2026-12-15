@@ -239,7 +239,7 @@ static bool send_cfg_reply(uint8_t port)
     uint8_t *f = tx_acquire(port);
     if (f == NULL) return false;
 
-    Psu_FrameBegin(f, PSU_LEN_CFG_REPLY, PSU_CMD_I4_CFG_REPLY);      /* Mask (byte 5..6) khong dung = 0 */
+    Psu_FrameBegin(f, PSU_LEN_CFG_REPLY, PSU_CMD_CFG_REPLY);      /* Mask (byte 5..6) khong dung = 0 */
     memcpy(&f[7], PsuCfg_Blob(), PSU_CFG_LEN);
     Psu_FrameSeal(f, PSU_LEN_CFG_REPLY);
     return tx_start(port, PSU_LEN_CFG_REPLY);
@@ -254,19 +254,19 @@ static void rx_exec(uint8_t p, const uint8_t *f)
 
     switch (Psu_Cmd(f)) {
 
-    case PSU_CMD_I4_CONTROL:        /* khong ACK; ket qua o ban tin giam sat (byte 65..68) */
+    case PSU_CMD_CONTROL:        /* khong ACK; ket qua o ban tin giam sat (byte 65..68) */
         record_cmd(0x01u, Safety_Control(f[5], f[6] == 0x01u) ? PSU_RES_OK : PSU_RES_REFUSED);
         break;
 
-    case PSU_CMD_I4_MON_REQ:
+    case PSU_CMD_MON_REQ:
         (void)send_monitor(p);
         break;
 
-    case PSU_CMD_I4_CFG_QUERY:
+    case PSU_CMD_CFG_QUERY:
         (void)send_cfg_reply(p);
         break;
 
-    case PSU_CMD_I4_CFG_WRITE:       /* khong ACK; PC doc lai de kiem tra */
+    case PSU_CMD_CFG_WRITE:       /* khong ACK; PC doc lai de kiem tra */
         /* Ghi duoc moi luc, ke ca khi cum dang bat. Nguong phan mem ap ngay; thanh ghi INA cua cum dang cap
          * nguon duoc nap sau, khi cum ve OFF (xem app_main.c). Hoan neu can xoa sector ma con cum cap nguon.
          * Mask (byte 5..6) bo qua: luon ghi de toan bo. */

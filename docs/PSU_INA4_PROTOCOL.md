@@ -1,6 +1,6 @@
 # Loại bản tin INA4: mạch test 4 DCM + 4 INA (nhánh `claude/ina4-variant`)
 
-Tài liệu này mô tả firmware nhánh phụ và hướng dẫn bổ sung loại bản tin mới vào phần mềm PC. Khung, CRC, địa chỉ, baud (115200 8N1), OTA/bootloader **giữ nguyên** như `docs/PSU_PROTOCOL.md`. Chỉ khác **mã CMD** và **nội dung** của bốn bản tin chức năng.
+Tài liệu này mô tả firmware nhánh phụ và hướng dẫn bổ sung loại bản tin mới vào phần mềm PC. Khung, CRC, địa chỉ, baud (115200 8N1), OTA/bootloader **giữ nguyên** như `docs/PSU_PROTOCOL.md`. Chỉ khác **nội dung** của `81 81`, ý nghĩa Mask và cấu hình.
 
 ## 1. Phần cứng và phạm vi
 - 4 DCM, mỗi DCM một chân EN riêng. 4 INA228 trên I2C1 (địa chỉ 0x40, 0x41, 0x44, 0x45), ALERT PA4..PA7 (EXTI).
@@ -10,24 +10,22 @@ Tài liệu này mô tả firmware nhánh phụ và hướng dẫn bổ sung lo�
 - Chân FT của DCM không còn được đọc và không tham gia trip (ngoài phạm vi yêu cầu).
 - Build: khai báo 3 chân EN còn thiếu trong CubeMX (xem mục 8).
 
-## 2. Các loại bản tin
-Cùng độ dài với loại chính, **chỉ khác mã CMD**. Firmware INA4 **chỉ hiểu** các CMD dưới đây (không trả lời `01 01`, `02 02`, `03 03`, `04 04`). Lệnh OTA (`90`..`9A`, `A9 A9`) giữ nguyên.
+## 2. Các bản tin
+**Mã CMD, độ dài và khung giống hệt loại chính** (nhánh `claude/stoic-maxwell-314gkk`); chỉ khác **nội dung (layout)** của `81 81` và ý nghĩa Mask/cấu hình. Vì CMD trùng nên PC phân biệt loại PSU bằng **byte 78 của `81 81` = `02`** (loại chính luôn là 00 ở byte này) và byte 77 (phiên bản giao thức loại INA4). Lệnh OTA (`90`..`9A`, `A9 A9`) giữ nguyên.
 
 | CMD | Hướng | Tên | Độ dài | Ghi chú |
 |---|---|---|---|---|
-| `01 11` | PC→PSU | Điều khiển | 13 | Không ACK |
-| `02 12` | PC→PSU | Hỏi giám sát | 13 | Trả `81 12` |
-| `03 13` | PC→PSU | Hỏi cấu hình | 13 | Trả `82 13` |
-| `04 14` | PC→PSU | Ghi cấu hình | 915 | Không ACK, đọc lại bằng `03 13` |
-| `81 12` | PSU→PC | Giám sát | **310** | Layout mục 3 |
-| `82 13` | PSU→PC | Trả lời cấu hình | 915 | Cùng ảnh cấu hình `04 14` |
+| `01 01` | PC→PSU | Điều khiển | 13 | Không ACK |
+| `02 02` | PC→PSU | Hỏi giám sát | 13 | Trả `81 81` |
+| `03 03` | PC→PSU | Hỏi cấu hình | 13 | Trả `82 82` |
+| `04 04` | PC→PSU | Ghi cấu hình | 915 | Không ACK, đọc lại bằng `03 03` |
+| `81 81` | PSU→PC | Giám sát | **310** | Layout mục 3 |
+| `82 82` | PSU→PC | Trả lời cấu hình | 915 | Cùng ảnh cấu hình `04 04` |
 
-Quy ước CMD: byte đầu giữ như loại chính (01, 02, 03, 04, 81, 82), byte sau = `0x10 + số thứ tự` (11, 12, 13, 14; trả lời 81 12 ứng với 02 12, 82 13 ứng với 03 13).
-
-## 3. Bản tin giám sát `81 12` (310 byte, byte đếm từ 0)
+## 3. Bản tin giám sát `81 81` (310 byte, byte đếm từ 0)
 | Byte | Nội dung |
 |---|---|
-| 0..4 | `AB CD`, `81 12`, ADDR |
+| 0..4 | `AB CD`, `81 81`, ADDR |
 | 5..40 | 4 kênh INA × 9 byte, kênh i bắt đầu ở `5 + 9×(i−1)` (xem dưới) |
 | 41 | bit 0..3 = INA1..4 dữ liệu **tươi**; bit 4..7 = INA1..4 cấu hình thanh ghi đúng (`cfg_ok`) |
 | 42 | bit 0..3 = PWR_EN cụm 1..4 (1 = đang bật) |
@@ -53,7 +51,7 @@ Quy ước CMD: byte đầu giữ như loại chính (01, 02, 03, 04, 81, 82), b
 - `+6..+8` **DIETEMP** = nhiệt độ INA: `00 hi lo`, 16 bit có dấu. `T = int16 × 7.8125 m°C`.
 - Kênh không tươi (INA mất liên lạc quá 500 ms): cả 9 byte = 00 (dùng bit tươi ở byte 41 để phân biệt với giá trị thật bằng 0).
 
-## 4. Điều khiển `01 11` và cấu hình `04 14` / `03 13` / `82 13`
+## 4. Điều khiển `01 01` và cấu hình `04 04` / `03 03` / `82 82`
 **Điều khiển (13 byte):** byte 5 = Mask, bit c−1 = bật cụm c (1) hoặc tắt (0), bit 4..7 bỏ qua; byte 6 = ClearTrip (`01` = xoá trip code và cờ tích luỹ, cụm TRIPPED về OFF); byte 7..8 dự phòng. Mỗi lệnh **ghi đè** trạng thái bật/tắt của cả 4 cụm theo Mask. Lệnh bật cụm đang TRIPPED bị bỏ qua (kết quả 2 ở byte 66). ClearTrip và lệnh bật cùng khung: cụm vừa thoát TRIPPED bỏ qua lệnh bật, gửi lệnh bật ở khung sau. ClearTrip không tắt cụm đang ON.
 
 **Cấu hình (915 byte):** byte 5..6 = Mask (bỏ qua), byte 7..910 = ảnh 904 byte, byte 911..912 CRC… (đúng như loại chính).
@@ -89,9 +87,9 @@ Mã nguyên nhân = `byte_index × 8 + bit` (byte_index 0..4 tính từ byte 59)
 - Khi trip, đường nhanh (ngắt ALERT) cắt EN ngay, vài µs; phân loại sau.
 
 ## 6. Hướng dẫn bổ sung vào phần mềm PC
-1. **Thêm loại PSU mới** (tên gợi ý `INA4`), nhận biết bằng mã loại ở byte 78 của `81 12` (= `02`) và bằng CMD. Cho người dùng chọn loại PSU khi kết nối; loại chính vẫn dùng bộ CMD cũ. Khi chọn INA4 chỉ gửi CMD `01 11`, `02 12`, `03 13`, `04 14` và chỉ chấp nhận trả lời `81 12`, `82 13`.
+1. **Thêm loại PSU mới** (tên gợi ý `INA4`). CMD giống loại chính nên chỉ cần **thêm bộ giải mã `81 81` thứ hai**: đọc byte 78, bằng `02` thì dùng layout INA4, bằng 00 thì dùng layout loại chính. Nên cho người dùng chọn loại PSU khi kết nối và cảnh báo nếu byte 78 không khớp loại đã chọn. Mask của `01 01` và ảnh cấu hình của `04 04` cũng hiểu theo loại (mục 4).
 2. **Khung gửi**: giống hệt loại chính (header `AB CD`, CMD 2 byte, ADDR, payload, CRC16-CCITT-FALSE tính từ ADDR đến hết payload, tail `E1 E2`), độ dài lệnh 13, 13, 13, 915.
-3. **Giải mã `81 12`**: kiểm tra độ dài 310, header/tail, CRC, `byte[2..3] == 81 12`, `byte[78] == 02` và `byte[77]` đúng phiên bản hỗ trợ (hiện 1); sai thì bỏ khung.
+3. **Giải mã `81 81`**: kiểm tra độ dài 310, header/tail, CRC, `byte[2..3] == 81 81`, `byte[78] == 02` và `byte[77]` đúng phiên bản hỗ trợ (hiện 1); sai thì bỏ khung.
 4. **Hiển thị từng cụm (1..4):** trạng thái (byte 43+), PWR_EN, VBUS (V), CURRENT (A), nhiệt độ INA (°C), cờ tươi/cfg_ok (byte 41), `trip_count`, nguyên nhân. Kênh không tươi: hiển thị "mất dữ liệu", **không** hiển thị 0 như giá trị thật.
 5. **Công thức đổi đơn vị**: mục 3. Mã mẫu có sẵn trong `tools/pc_reference/psu_ina4_demo.py` (`parse_monitor`, `describe_cause`).
 6. **Trip và log:**
@@ -100,23 +98,23 @@ Mã nguyên nhân = `byte_index × 8 + bit` (byte_index 0..4 tính từ byte 59)
    - Nếu `trip_count` tăng từ 2 trở lên giữa hai lần đọc ⇒ báo lỡ trip (chỉ biết nguyên nhân lần cuối).
    - Giao diện giữ cảnh báo trip đến khi người vận hành xác nhận (độc lập với ClearTrip gửi xuống PSU).
 7. **Trình tự vận hành:**
-   1. Ghi cấu hình ngưỡng (`04 14`), đọc lại `03 13` để so sánh; cấu hình INA hiệu lực khi cụm ở OFF.
-   2. Bật cụm: `01 11` với Mask; theo dõi byte 43+ đi `1 → 2 → 3` (OFF → ARMING ≈ 0.4 s → ON).
-   3. Khi TRIPPED: đọc và ghi log nguyên nhân, gửi `01 11` với ClearTrip = 1, **khung sau** gửi lệnh bật lại. Kiểm tra byte 66 (kết quả 2 = lệnh bật bị từ chối).
-   4. Lệnh điều khiển không có ACK: xác nhận bằng cách đọc `81 12` (byte 65..68: lệnh cuối, kết quả, bộ đếm tăng).
+   1. Ghi cấu hình ngưỡng (`04 04`), đọc lại `03 03` để so sánh; cấu hình INA hiệu lực khi cụm ở OFF.
+   2. Bật cụm: `01 01` với Mask; theo dõi byte 43+ đi `1 → 2 → 3` (OFF → ARMING ≈ 0.4 s → ON).
+   3. Khi TRIPPED: đọc và ghi log nguyên nhân, gửi `01 01` với ClearTrip = 1, **khung sau** gửi lệnh bật lại. Kiểm tra byte 66 (kết quả 2 = lệnh bật bị từ chối).
+   4. Lệnh điều khiển không có ACK: xác nhận bằng cách đọc `81 81` (byte 65..68: lệnh cuối, kết quả, bộ đếm tăng).
 8. **Chu kỳ hỏi:** INA cập nhật ≈ 60 ms; hỏi 100–200 ms là đủ. Firmware không tự phát. Không tăng tốc độ hỏi quá nhanh (bỏ qua nếu cổng đang bận; xem `tx_skipped`).
-9. **Kiểm tra tự động:** `python tools/pc_reference/psu_ina4_demo.py --selftest` đối chiếu một khung mẫu do firmware sinh (`docs/PSU_FRAME_EXAMPLES.md`, mục `81 12`) để kiểm tra bộ giải mã của PC.
+9. **Kiểm tra tự động:** `python tools/pc_reference/psu_ina4_demo.py --selftest` đối chiếu một khung mẫu do firmware sinh (`docs/PSU_FRAME_EXAMPLES.md`, mục `81 81`) để kiểm tra bộ giải mã của PC.
 
 ## 7. Khác biệt so với loại chính (để không nhầm khi hai loại cùng tồn tại)
 | Mục | Loại chính | INA4 |
 |---|---|---|
-| CMD | 01 01, 02 02, 03 03, 04 04, 81 81, 82 82 | 01 11, 02 12, 03 13, 04 14, 81 12, 82 13 |
+| CMD | 01 01, 02 02, 03 03, 04 04, 81 81, 82 82 | giống hệt |
 | Cụm | 3 DCM/cụm, chỉ EN cụm 1 | 1 DCM + 1 INA + 1 EN mỗi cụm, 4 cụm |
 | Dữ liệu | dòng, nhiệt độ DCM1..3 cụm 1 (không VBUS) | VBUS, dòng, nhiệt độ INA của cả 4 cụm |
 | Ngưỡng | STM so ngưỡng ADC + INA | chỉ ngưỡng INA (thanh ghi) |
 | Trip byte | 31 byte (228..258) | 5 byte (59..63) |
 | FT | có | không dùng |
-| Mã loại ở byte 78 | không có | `02` |
+| Mã loại ở byte 78 của `81 81` | 00 | `02` |
 
 ## 8. Việc cần làm trên board / CubeMX trước khi build
 - Khai báo 3 chân GPIO Output push-pull, mức đầu = **thấp**, đặt User Label **`PWR_EN2`, `PWR_EN3`, `PWR_EN4`** (sinh `PWR_EN2_Pin`, `PWR_EN2_GPIO_Port`... trong `main.h`). Cụm 1 dùng `PWR_EN_CTRL` hiện có (PB9), hoặc đổi label thành `PWR_EN1`. Nếu chưa khai báo, build vẫn qua nhưng có `#warning` và cụm đó **không bật được** (an toàn). Chân tham chiếu ở `PSU_stm32h7/App/psu_board.h`.

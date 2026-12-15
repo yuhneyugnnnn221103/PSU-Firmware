@@ -9,9 +9,9 @@
  * TRUYEN THONG UART - khung va lenh: shared_lib/psu_frame.h, docs/PSU_PROTOCOL.md
  *
  * Firmware KHONG tu phat: chi tra loi khi nhan lenh hop le (dung CRC, dung dia chi PSU_ADDR).
- * NHANH INA4 (CMD loai moi, xem psu_frame.h):
- *   02 12 hoi giam sat -> 81 12         03 13 hoi cau hinh -> 82 13
- *   01 11 dieu khien, 04 14 ghi cau hinh: khong ACK         90..97: nap code, co ACK 94 94
+ * NHANH INA4 (CMD giong loai chinh, chi layout 81 81 khac; ma loai o byte 78):
+ *   02 02 hoi giam sat -> 81 81         03 03 hoi cau hinh -> 82 82
+ *   01 01 dieu khien, 04 04 ghi cau hinh: khong ACK         90..97: nap code, co ACK 94 94
  * 3 cong: tra loi tren CHINH cong da nhan lenh (cong con lai la du phong).
  * ========================================================================== */
 

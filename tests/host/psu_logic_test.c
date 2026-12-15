@@ -53,7 +53,7 @@ static void test_monitor(void)
 
     uint8_t f[PSU_LEN_MONITOR]; PsuMon_Build(f,&m);
     CHECK(PSU_LEN_MONITOR == 310u, "khung giam sat 310 byte");
-    CHECK(f[0]==0xAB && f[1]==0xCD && f[2]==0x81 && f[3]==0x12 && f[4]==PSU_ADDR, "header 81 12 + dia chi");
+    CHECK(f[0]==0xAB && f[1]==0xCD && f[2]==0x81 && f[3]==0x81 && f[4]==PSU_ADDR, "header 81 81 + dia chi");
     CHECK(Psu_FrameValid(f,PSU_LEN_MONITOR), "CRC/duoi hop le");
     CHECK(f[5]==0x7A && f[6]==0x12 && f[7]==0x00 && f[8]==0x11 && f[9]==0x22 && f[10]==0x33 && f[11]==0x00 && f[12]==0x0A && f[13]==0x00,
           "INA1: VBUS, CURRENT, DIETEMP (byte 5..13)");
@@ -81,10 +81,10 @@ static void test_monitor(void)
 /* ---- loai ban tin moi: CMD, do dai ---- */
 static void test_types(void)
 {
-    CHECK(Psu_RxFrameLen(PSU_CMD_I4_CONTROL)==13 && Psu_RxFrameLen(PSU_CMD_I4_MON_REQ)==13 &&
-          Psu_RxFrameLen(PSU_CMD_I4_CFG_QUERY)==13 && Psu_RxFrameLen(PSU_CMD_I4_CFG_WRITE)==915, "do dai lenh I4 = lenh chinh");
-    CHECK(PSU_CMD_I4_CONTROL==0x0111 && PSU_CMD_I4_MON_REQ==0x0212 && PSU_CMD_I4_CFG_QUERY==0x0313 && PSU_CMD_I4_CFG_WRITE==0x0414 &&
-          PSU_CMD_I4_MONITOR==0x8112 && PSU_CMD_I4_CFG_REPLY==0x8213, "ma CMD I4");
+    CHECK(Psu_RxFrameLen(PSU_CMD_CONTROL)==13 && Psu_RxFrameLen(PSU_CMD_MON_REQ)==13 &&
+          Psu_RxFrameLen(PSU_CMD_CFG_QUERY)==13 && Psu_RxFrameLen(PSU_CMD_CFG_WRITE)==915, "do dai lenh I4 = lenh chinh");
+    CHECK(PSU_CMD_CONTROL==0x0101 && PSU_CMD_MON_REQ==0x0202 && PSU_CMD_CFG_QUERY==0x0303 && PSU_CMD_CFG_WRITE==0x0404 &&
+          PSU_CMD_MONITOR==0x8181 && PSU_CMD_CFG_REPLY==0x8282, "ma CMD giong loai chinh");
     CHECK(PSU_LEN_MONITOR==310 && PSU_LEN_CFG_REPLY==915 && PSU_LEN_CONTROL==13, "do dai khung giu nguyen");
 }
 

@@ -1,6 +1,6 @@
 # Giao thức PSU – phía firmware (APSU, phần cứng bring-up: 3 INA228 giám sát cụm 1)
 
-> **Nhánh `claude/ina4-variant`:** firmware nhánh này dùng loại bản tin INA4 (CMD khác, 4 DCM + 4 INA), xem `docs/PSU_INA4_PROTOCOL.md`. Tài liệu dưới đây mô tả loại chính.
+> **Nhánh `claude/ina4-variant`:** firmware nhánh này dùng loại INA4 (CMD giống loại chính, nhưng layout `81 81` khác, 4 DCM + 4 INA; byte 78 = 02), xem `docs/PSU_INA4_PROTOCOL.md`. Tài liệu dưới đây mô tả loại chính.
 
 
 Nguồn chuẩn của khung và trường: `psu_messages.md` (ACTL Tool). Tài liệu này ghi **cách firmware hiện thực**

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-/* NHANH INA4 - anh cau hinh PSU 904 byte = phan trong khung 04 14 / 82 13 nam giua Mask (2 byte) va CRC:
+/* NHANH INA4 - anh cau hinh PSU 904 byte = phan trong khung 04 04 / 82 82 nam giua Mask (2 byte) va CRC:
  *   [0..767]   KHONG DUNG (chi luu va tra lai nguyen ven; PC nen gui 00)
  *   [768..839] 4 INA x 9 thanh ghi x 2 B (CONFIG, ADC_CONFIG, SHUNT_CAL, SHUNT_TEMPCO,
  *              SOVL, SUVL, BOVL, BUVL, TEMP_LIMIT)  - CA 4 INA duoc nap vao IC; SOVL/SUVL (dong), BOVL/BUVL (ap dau ra),

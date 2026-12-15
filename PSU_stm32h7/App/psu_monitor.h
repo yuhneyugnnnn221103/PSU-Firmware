@@ -6,10 +6,10 @@
 #include "psu_frame.h"
 #include "psu_topology.h"
 
-/* Ban tin giam sat I4 (CMD 81 12, 310 byte) cua mach 4 DCM + 4 INA (xem docs/PSU_INA4_PROTOCOL.md).
+/* Ban tin giam sat I4 (CMD 81 81, 310 byte) cua mach 4 DCM + 4 INA (xem docs/PSU_INA4_PROTOCOL.md).
  * Byte dem tu 0 (AB = byte 0). Moi so nhieu byte la big-endian.
  *
- *   0..4     AB CD | 81 12 | ADDR
+ *   0..4     AB CD | 81 81 | ADDR
  *   5..40    4 kenh INA x 9 byte (INA i = DCM i = cum i), kenh i bat dau o 5 + 9*i:
  *              +0..+2 VBUS    thanh ghi VBUS tho 24 bit (du lieu bit 23..4, duong)   = DIEN AP DAU RA (24 V)
  *              +3..+5 CURRENT thanh ghi CURRENT tho 24 bit (du lieu bit 23..4, co dau) = DONG RA
